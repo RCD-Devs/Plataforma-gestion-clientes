@@ -67,6 +67,7 @@ model Client {
   portalViewers    UserClientAccess[]
   members          ClientMember[]
   followUps        FollowUp[]
+  monitoredSites   MonitoredSite[]
 }
 
 // Un cliente puede tener varios proyectos (fusión con Codia Task,
@@ -845,4 +846,216 @@ model DailySeries {
   createdAt DateTime @default(now())
 
   meetings Meeting[]
+}
+
+// ── Monitor WP (monitor-wp-rcd-spec.md) ─────────────────────────────────
+// Inventario técnico de los sitios WordPress que administramos. Modelo
+// push: el plugin "Monitor WP RCD" (wordpress-plugin/rcd-monitor) firma con
+// HMAC-SHA256 y envía a POST /api/monitor/ingest; RGC nunca consulta a
+// los sitios. Estas tablas son, por diseño, un mapa de ataque de toda la
+// cartera: solo se leen con monitor.view, no se exportan, y abrir el
+// detalle de un sitio queda en AuditLog.
+
+// Un sitio registrado. publicId es el RCD_MONITOR_SITE_ID del wp-config;
+// secretEnc es el secreto HMAC cifrado con MONITOR_ENCRYPTION_KEY (para
+// verificar un HMAC hace falta el secreto original: un hash no basta).
+model MonitoredSite {
+  id       String  @id @default(cuid())
+  publicId String  @unique
+  name     String
+  url      String
+  hosting  String?
+  notes    String?
+
+  clientId String?
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  secretEnc         String
+  secretRotatedAt   DateTime  @default(now())
+  // Anti-replay: un envío con timestamp <= al último aceptado se rechaza.
+  lastSignedAt      DateTime?
+  monitoringEnabled Boolean   @default(true)
+  archivedAt        DateTime?
+  createdById       String?
+  createdAt         DateTime  @default(now())
+
+  // Estado "actual" (desnormalizado del último reporte, para el listado).
+  lastSeenAt     DateTime?
+  lastCollectAt  DateTime?
+  reportedUrl    String?
+  pluginVersion  String?
+  wpVersion      String?
+  phpVersion     String?
+  dbVersion      String?
+  dbServer       String?
+  // Entorno + señales de configuración del último reporte.
+  environment    Json?
+  pendingUpdates Int       @default(0)
+  // Fallas de envío que el plugin informa cuando vuelve a conectar.
+  deliveryIssue  String?
+
+  // Resultado del último cruce (lib/monitor/evaluate.ts).
+  healthScore   Int?
+  findingCounts Json? // { critical, high, medium, low }
+  evaluatedAt   DateTime?
+
+  snapshots  MonitorSnapshot[]
+  components MonitorComponent[]
+  findings   MonitorFinding[]
+  events     MonitorEvent[]
+
+  @@index([clientId])
+}
+
+// Reporte completo tal como llegó (ya validado). Retención: 90 días
+// diarios, después uno por semana (lib/monitor/feed.ts).
+model MonitorSnapshot {
+  id            String        @id @default(cuid())
+  siteId        String
+  site          MonitoredSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  collectedAt   DateTime
+  receivedAt    DateTime      @default(now())
+  pluginVersion String?
+  healthScore   Int?
+  payload       Json
+
+  @@index([siteId, receivedAt])
+}
+
+// Inventario actual: core, plugins y themes del último reporte.
+model MonitorComponent {
+  id            String        @id @default(cuid())
+  siteId        String
+  site          MonitoredSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  type          String // core | plugin | theme
+  slug          String
+  name          String
+  version       String
+  isActive      Boolean       @default(false)
+  isMustUse     Boolean       @default(false)
+  // Theme hijo → slug del padre.
+  parentSlug    String?
+  autoUpdate    Boolean       @default(false)
+  // repo | external (otro actualizador) | unknown — según lo que sabe WordPress.
+  source        String        @default("unknown")
+  testedUpTo    String?
+  updateVersion String?
+  // Desde cuándo vemos esa actualización disponible (antigüedad del update).
+  updateSeenAt  DateTime?
+
+  @@unique([siteId, type, slug])
+  @@index([type, slug])
+}
+
+// Metadatos públicos de wordpress.org por slug (los trae la GitHub Action).
+model MonitorSoftwareInfo {
+  id            String    @id @default(cuid())
+  type          String // plugin | theme
+  slug          String
+  inRepo        Boolean   @default(false)
+  closed        Boolean   @default(false)
+  closedReason  String?
+  closedAt      DateTime?
+  lastUpdated   DateTime?
+  testedUpTo    String?
+  latestVersion String?
+  checkedAt     DateTime  @default(now())
+
+  @@unique([type, slug])
+}
+
+// Copia local del feed de vulnerabilidades, filtrada a los slugs que
+// tenemos instalados. Una fila por (vulnerabilidad, software); syncId es
+// la sincronización que la cargó: al terminar una nueva se borran las
+// filas de las anteriores.
+model MonitorVulnerability {
+  id              String    @id @default(cuid())
+  syncId          String
+  source          String // wordfence
+  externalId      String
+  componentType   String // core | plugin | theme
+  slug            String
+  title           String
+  cve             String?
+  cvssScore       Float?
+  cvssRating      String?
+  // [{ from, fromInclusive, to, toInclusive }] — "*" = sin límite.
+  ranges          Json
+  patched         Boolean   @default(false)
+  patchedVersions String[]
+  referenceUrl    String?
+  publishedAt     DateTime?
+
+  @@index([componentType, slug])
+  @@index([syncId])
+}
+
+// Fin de soporte (endoflife.date): tabla actualizable, no fechas en el código.
+model MonitorEolCycle {
+  id           String    @id @default(cuid())
+  product      String // php | wordpress | mysql | mariadb
+  cycle        String
+  latest       String?
+  supportUntil DateTime? // fin del soporte activo
+  eolAt        DateTime? // fin del soporte de seguridad
+  isEol        Boolean   @default(false)
+
+  @@unique([product, cycle])
+}
+
+// Hallazgo por sitio. key deduplica (ej. "vuln:<id>:plugin:<slug>",
+// "config:wp_debug_display"). Si desaparece queda resolved (resolvedAt
+// mide el tiempo de respuesta); ignored exige motivo escrito.
+model MonitorFinding {
+  id            String        @id @default(cuid())
+  siteId        String
+  site          MonitoredSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  key           String
+  kind          String // vulnerability | eol | abandoned | closed | outdated | config
+  severity      String // critical | high | medium | low | info
+  title         String
+  detail        String?
+  componentType String?
+  componentSlug String?
+  componentName String?
+  installed     String?
+  fixedIn       String?
+  cvss          Float?
+  cve           String?
+  referenceUrl  String?
+  status        String        @default("open") // open | resolved | ignored
+  detectedAt    DateTime      @default(now())
+  lastSeenAt    DateTime      @default(now())
+  resolvedAt    DateTime?
+  ignoredReason String?
+  ignoredById   String?
+  ignoredAt     DateTime?
+
+  @@unique([siteId, key])
+  @@index([status, severity])
+}
+
+// Timeline: qué cambió entre un reporte y el siguiente.
+model MonitorEvent {
+  id     String        @id @default(cuid())
+  siteId String
+  site   MonitoredSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  at     DateTime      @default(now())
+  kind   String // added | removed | updated | downgraded | activated | deactivated | env
+  detail String
+
+  @@index([siteId, at])
+}
+
+model MonitorFeedSync {
+  id           String    @id @default(cuid())
+  source       String
+  status       String // running | success | failed
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  recordsCount Int       @default(0)
+  slugsCount   Int       @default(0)
+  error        String?
+
+  @@index([source, status, finishedAt])
 }

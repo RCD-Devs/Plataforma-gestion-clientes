@@ -1,0 +1,45 @@
+name: Monitor WP — sincronizar feed
+
+# Descarga el feed de vulnerabilidades de Wordfence, los metadatos de
+# wordpress.org y las fechas de fin de soporte, y los envía a RGC
+# (scripts/monitor-feed-sync.mjs). Lo pesado corre acá, no en Vercel.
+#
+# OJO: este repo es público y los logs de Actions también. El script solo
+# imprime totales; no agregues pasos que impriman datos de sitios o slugs.
+#
+# Secretos del repo (Settings → Secrets and variables → Actions):
+#   MONITOR_RGC_URL     URL pública de RGC (ej. https://rgc.ejemplo.cl)
+#   MONITOR_FEED_TOKEN  el mismo valor que en Vercel
+#   WORDFENCE_API_KEY   API key gratuita de Wordfence Intelligence
+
+on:
+  schedule:
+    # 09:23 UTC ≈ 06:23 en Chile: antes del cron diario de RGC (11:00 UTC).
+    - cron: "23 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor-feed
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/monitor-feed-sync.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sincronizar feed
+        env:
+          MONITOR_RGC_URL: ${{ secrets.MONITOR_RGC_URL }}
+          MONITOR_FEED_TOKEN: ${{ secrets.MONITOR_FEED_TOKEN }}
+          WORDFENCE_API_KEY: ${{ secrets.WORDFENCE_API_KEY }}
+        run: node scripts/monitor-feed-sync.mjs

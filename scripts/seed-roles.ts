@@ -45,6 +45,8 @@ const DEFAULT_PERMISSIONS: [string, ActionId, Scope][] = [
   ["ADMIN", "followups.view_all", "all"],
   ["ADMIN", "followups.manage", "all"],
   ["ADMIN", "dailys.manage", "all"],
+  ["ADMIN", "monitor.view", "all"],
+  ["ADMIN", "monitor.manage", "all"],
 
   ["LIDER_AREA", "requests.access", "all"],
   ["LIDER_AREA", "requests.assign", "all"],
@@ -69,6 +71,8 @@ const DEFAULT_PERMISSIONS: [string, ActionId, Scope][] = [
   ["DISENADOR_UXUI", "requests.access", "assigned"],
   ["SEO", "requests.access", "assigned"],
   ["DESARROLLADOR", "requests.access", "assigned"],
+  ["DESARROLLADOR", "monitor.view", "all"],
+  ["DESARROLLADOR", "monitor.manage", "all"],
 ];
 
 export async function seedRoles(client: PrismaClient = prisma) {

@@ -4,6 +4,20 @@ Formato libre, en español, agrupado por fecha — no todos los commits, los
 hitos. Para el detalle línea por línea, `git log`. El roadmap completo
 (checklist, decisiones, pendientes) vive en el artifact publicado, no acá.
 
+## 2026-11-30
+
+- **Monitor WP** (`monitor-wp-rcd-spec.md`): inventario técnico y de seguridad
+  de los sitios WordPress que administramos. Plugin propio "Monitor WP RCD"
+  (`wordpress-plugin/rcd-monitor`, por Alexis Contreras en colaboración con
+  Rompecabeza) que envía una vez al día un reporte firmado con HMAC a
+  `POST /api/monitor/ingest`; secreto por sitio en su wp-config.php, cifrado en
+  RGC con `MONITOR_ENCRYPTION_KEY`. Vista `/monitor` (listado por urgencia,
+  ficha con entorno, hallazgos, updates, plugins/themes, señales de
+  configuración, timeline y tendencia del score) y guía `/monitor/guia`.
+  Cruce con Wordfence Intelligence, wordpress.org y endoflife.date vía GitHub
+  Action diaria (`.github/workflows/monitor-feed.yml`). Permisos
+  `monitor.view` y `monitor.manage` (Admin y Desarrollador por defecto).
+
 ## 2026-09-16
 
 - Estado `SIN_TRIAGE` para solicitudes recién llegadas del formulario público y

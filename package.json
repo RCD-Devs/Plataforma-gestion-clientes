@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "monitor:plugin": "tsx scripts/build-monitor-plugin.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
