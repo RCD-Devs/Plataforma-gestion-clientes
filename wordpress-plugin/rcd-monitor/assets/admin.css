@@ -1,0 +1,287 @@
+/* Monitor WP RCD — pantalla de administración. Sigue el lenguaje visual de
+   wp-admin (fuentes, botones, pestañas) con tarjetas para agrupar. */
+
+.rcdm {
+	--rcdm-ink: #081826;
+	--rcdm-muted: #5d6b77;
+	--rcdm-line: #dcdfe3;
+	--rcdm-ok: #0a7a52;
+	--rcdm-ok-bg: #e3f6ee;
+	--rcdm-warn: #8a4b0f;
+	--rcdm-warn-bg: #fdf1e3;
+	--rcdm-err: #a01830;
+	--rcdm-err-bg: #fdeef0;
+	--rcdm-accent: #08a89f;
+	max-width: 1100px;
+}
+
+.rcdm-title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.rcdm-logo {
+	color: var(--rcdm-accent);
+}
+
+.rcdm-version {
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--rcdm-muted);
+	border: 1px solid var(--rcdm-line);
+	border-radius: 999px;
+	padding: 1px 8px;
+}
+
+.rcdm-lead {
+	max-width: 760px;
+	color: var(--rcdm-muted);
+	font-size: 14px;
+}
+
+.rcdm-tabs {
+	margin-top: 1rem;
+}
+
+.rcdm-body {
+	margin-top: 1.25rem;
+}
+
+.rcdm-card,
+.rcdm-hero {
+	background: #fff;
+	border: 1px solid var(--rcdm-line);
+	border-radius: 10px;
+	padding: 1rem 1.25rem;
+	margin-bottom: 1rem;
+}
+
+.rcdm-card h2 {
+	margin: 0 0 0.75rem;
+	font-size: 15px;
+}
+
+.rcdm-card h3 {
+	margin: 1.25rem 0 0.5rem;
+	font-size: 13px;
+}
+
+.rcdm-grid {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	margin-bottom: 1rem;
+}
+
+.rcdm-grid > .rcdm-card {
+	margin-bottom: 0;
+}
+
+.rcdm-hero {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.rcdm-hero--ok {
+	border-color: #b7e4cf;
+}
+
+.rcdm-hero--warn,
+.rcdm-hero--idle {
+	border-color: #f2d3a8;
+}
+
+.rcdm-hero--error {
+	border-color: #f3c2cb;
+}
+
+.rcdm-hero-text {
+	margin: 0.5rem 0 0;
+	font-size: 14px;
+	max-width: 640px;
+}
+
+.rcdm-hero-action {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0.25rem;
+}
+
+.rcdm-pill {
+	display: inline-block;
+	border-radius: 999px;
+	padding: 3px 12px;
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.rcdm-pill--ok {
+	color: var(--rcdm-ok);
+	background: var(--rcdm-ok-bg);
+}
+
+.rcdm-pill--warn,
+.rcdm-pill--idle {
+	color: var(--rcdm-warn);
+	background: var(--rcdm-warn-bg);
+}
+
+.rcdm-pill--error {
+	color: var(--rcdm-err);
+	background: var(--rcdm-err-bg);
+}
+
+.rcdm-problems {
+	margin: 0.75rem 0 0;
+	padding-left: 1.25rem;
+	list-style: disc;
+	color: var(--rcdm-warn);
+}
+
+.rcdm-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.rcdm-table th,
+.rcdm-table td {
+	text-align: left;
+	vertical-align: top;
+	padding: 6px 0;
+	border-bottom: 1px solid #f0f1f2;
+}
+
+.rcdm-table th {
+	width: 42%;
+	font-weight: 500;
+	color: var(--rcdm-muted);
+	padding-right: 1rem;
+}
+
+.rcdm-table tr:last-child th,
+.rcdm-table tr:last-child td {
+	border-bottom: 0;
+}
+
+.rcdm-note {
+	margin: 0.75rem 0 0;
+	padding: 8px 12px;
+	border-radius: 6px;
+	background: var(--rcdm-warn-bg);
+	color: var(--rcdm-warn);
+}
+
+.rcdm-muted {
+	color: var(--rcdm-muted);
+	font-size: 12px;
+}
+
+.rcdm-promises ul,
+.rcdm-never,
+.rcdm-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rcdm-promises li,
+.rcdm-never li,
+.rcdm-list li {
+	position: relative;
+	padding: 4px 0 4px 1.5rem;
+}
+
+.rcdm-promises li::before,
+.rcdm-list li::before {
+	content: "✓";
+	position: absolute;
+	left: 0;
+	color: var(--rcdm-ok);
+	font-weight: 700;
+}
+
+.rcdm-never li::before {
+	content: "✕";
+	position: absolute;
+	left: 0;
+	color: var(--rcdm-err);
+	font-weight: 700;
+}
+
+.rcdm-card--never {
+	background: #fcfcfd;
+}
+
+.rcdm-dl {
+	margin: 0;
+}
+
+.rcdm-dl dt {
+	font-weight: 600;
+	margin-top: 0.75rem;
+}
+
+.rcdm-dl dt:first-child {
+	margin-top: 0;
+}
+
+.rcdm-dl dd {
+	margin: 0.15rem 0 0;
+	color: #3c434a;
+}
+
+.rcdm-code-wrap {
+	position: relative;
+}
+
+.rcdm-copy {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+}
+
+.rcdm-code {
+	background: var(--rcdm-ink);
+	color: #d6fffb;
+	border-radius: 8px;
+	padding: 12px 14px;
+	font-size: 12px;
+	line-height: 1.55;
+	max-height: 480px;
+	overflow: auto;
+	white-space: pre;
+}
+
+.rcdm-code--short {
+	max-height: none;
+	padding-right: 90px;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+
+.rcdm-details {
+	margin-top: 1rem;
+}
+
+.rcdm-details summary {
+	cursor: pointer;
+	color: var(--rcdm-accent);
+}
+
+.rcdm-credits {
+	margin-top: 1.5rem;
+	color: var(--rcdm-muted);
+	font-size: 12px;
+}
+
+@media (max-width: 600px) {
+	.rcdm-hero-action {
+		align-items: stretch;
+		width: 100%;
+	}
+}

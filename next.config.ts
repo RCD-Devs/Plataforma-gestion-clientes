@@ -28,6 +28,12 @@ const nextConfig: NextConfig = {
   // Adjuntos en formularios con Server Action (por defecto, 1 MB). Debe cubrir
   // MAX_FILE_SIZE_BYTES más los demás campos, sin pasar el tope de Vercel.
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
+  // Monitor WP: la descarga del plugin arma el .zip desde el repo, así que
+  // sus archivos tienen que viajar con esa función en el deploy.
+  outputFileTracingIncludes: {
+    "/api/monitor/plugin": ["./wordpress-plugin/rcd-monitor/**/*"],
+    "/monitor/guia": ["./wordpress-plugin/rcd-monitor/rcd-monitor.php"],
+  },
   async headers() {
     return [
       {

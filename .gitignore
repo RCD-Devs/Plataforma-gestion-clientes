@@ -16,3 +16,5 @@ next-env.d.ts
 .claude/settings.local.json
 .vercel
 .env*
+# zip del plugin Monitor WP (npm run monitor:plugin)
+/dist

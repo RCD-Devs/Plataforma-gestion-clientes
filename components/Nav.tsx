@@ -18,6 +18,7 @@ const items = [
   { href: "/proyectos", label: "Proyectos", icon: "◫", cap: "projects.view" as const },
   { href: "/bolsa", label: "Bolsa de horas", icon: "◷", cap: "clients.view" as const },
   { href: "/dashboard", label: "Dashboard general", icon: "▤", cap: "clients.view" as const },
+  { href: "/monitor", label: "Monitor WP", icon: "◉", cap: "monitor.view" as const },
   { href: "/notificaciones", label: "Notificaciones", icon: "✷", cap: "clients.view" as const },
   { href: "/admin", label: "Administración", icon: "⚙", admin: true },
 ];

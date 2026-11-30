@@ -32,7 +32,9 @@ export type ActionId =
   | "hours.manage"
   | "followups.view_all"
   | "followups.manage"
-  | "dailys.manage";
+  | "dailys.manage"
+  | "monitor.view"
+  | "monitor.manage";
 
 export const ACTIONS: { key: ActionId; label: string; scopes: Scope[] }[] = [
   {
@@ -124,6 +126,16 @@ export const ACTIONS: { key: ActionId; label: string; scopes: Scope[] }[] = [
     key: "hours.manage",
     label: "Editar o eliminar horas ya cargadas por cualquier persona (corrección de errores)",
     scopes: ["all", "own_clients", "none"],
+  },
+  {
+    key: "monitor.view",
+    label: "Ver Monitor WP (versiones, hallazgos y vulnerabilidades de los sitios WordPress)",
+    scopes: ["all", "none"],
+  },
+  {
+    key: "monitor.manage",
+    label: "Gestionar Monitor WP: agregar/dar de baja sitios, ver y rotar el secreto de wp-config, ignorar hallazgos",
+    scopes: ["all", "none"],
   },
 ];
 
