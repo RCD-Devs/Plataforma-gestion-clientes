@@ -111,7 +111,7 @@ export default async function SolicitudesPage({
           </Link>
         )}
       </form>
-      <div className="overflow-x-auto rounded-2xl border border-[#e4e8ec] bg-white">
+      <div className="relative overflow-x-auto rounded-2xl border border-[#e4e8ec] bg-white">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-b border-[#e4e8ec] text-left text-xs text-[#5d6b77]">

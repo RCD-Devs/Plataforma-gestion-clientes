@@ -36,7 +36,7 @@ export default async function ClientesPage() {
           {clients.length} clientes · bolsa de horas y solicitudes
         </p>
       </header>
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="relative flex-1 overflow-y-auto p-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {clients.map((c) => {
             const ledger = summaries.get(c.id)!;

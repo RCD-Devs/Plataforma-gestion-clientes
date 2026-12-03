@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         </p>
         <AdminTabs isAdmin={isAdmin} />
       </header>
-      <div className="flex-1 overflow-y-auto">{children}</div>
+      <div className="relative flex-1 overflow-y-auto">{children}</div>
     </div>
   );
 }

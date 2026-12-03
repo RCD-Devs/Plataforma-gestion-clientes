@@ -25,7 +25,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           capabilities: user.capabilities,
         }}
       />
-      <main className="flex-1 overflow-y-auto md:h-screen">{children}</main>
+      {/* relative en main y en el panel con scroll de cada página: así un
+          absolute/sr-only sin padre posicionado queda dentro de su panel y no
+          agranda el documento (segunda barra de scroll y franja en blanco al
+          darle foco). */}
+      <main className="relative flex-1 overflow-y-auto md:h-screen">{children}</main>
       <AiAssistant />
     </div>
   );

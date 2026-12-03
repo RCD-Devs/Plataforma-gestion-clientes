@@ -44,7 +44,7 @@ export default async function NuevoProyectoPage({
         <h1 className="mt-1 font-brand text-base font-semibold">Nuevo proyecto</h1>
       </header>
 
-      <form action={createNewProject} className="max-w-xl flex-1 space-y-4 overflow-y-auto p-6">
+      <form action={createNewProject} className="relative max-w-xl flex-1 space-y-4 overflow-y-auto p-6">
         {error && ERRORS[error] && (
           <div className="rounded-lg border border-[#fda565] bg-[#feede6] px-3 py-2 text-sm text-[#9a4a1e]">
             {ERRORS[error]}

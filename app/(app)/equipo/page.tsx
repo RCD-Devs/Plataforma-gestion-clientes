@@ -168,7 +168,7 @@ export default async function EquipoPage({
         </div>
       </header>
 
-      <div className="flex-1 space-y-6 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-6 overflow-y-auto p-6">
         {shownTeams.map((team) => (
           <section key={team.id} className="rounded-xl border border-[#e4e8ec] bg-white p-5">
             <h2 className="mb-3 text-sm font-semibold">

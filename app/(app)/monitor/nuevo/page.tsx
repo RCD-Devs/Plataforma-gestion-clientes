@@ -29,7 +29,7 @@ export default async function NuevoSitioPage({ searchParams }: { searchParams: P
         <h1 className="mt-1 font-brand text-base font-semibold">Agregar sitio</h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="relative flex-1 overflow-y-auto p-6">
         <div className="grid max-w-5xl gap-6 lg:grid-cols-[1fr_320px]">
           <form action={createMonitoredSite} className="space-y-4">
             {error && SITE_FORM_ERRORS[error] && (

@@ -204,7 +204,7 @@ export default async function RequestDetail({
         />
       </div>
 
-      <div className="flex flex-1 gap-6 overflow-y-auto p-6">
+      <div className="relative flex flex-1 gap-6 overflow-y-auto p-6">
         <div className="min-w-0 flex-1 space-y-6">
           <section>
             <h2 className="mb-2 text-sm font-semibold text-[#6b7280]">
@@ -269,7 +269,7 @@ export default async function RequestDetail({
                 className="flex items-center gap-2 rounded-lg border border-dashed border-[#cfd5db] bg-[#f9fafb] p-2"
               >
                 <input type="hidden" name="requestId" value={req.id} />
-                <label className="min-w-0 flex-1">
+                <label className="relative min-w-0 flex-1">
                   <span className="sr-only">Archivo a adjuntar</span>
                   <FileInput
                     required

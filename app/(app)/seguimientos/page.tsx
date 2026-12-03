@@ -295,7 +295,7 @@ export default async function SeguimientosPage({
             <input type="hidden" name="done" value="1" />
             <SubmitButton
               pendingLabel={<CheckIcon />}
-              className="grid h-5 w-5 place-items-center rounded-full border-2 border-[#c3ccd4] text-transparent transition hover:border-[#08a89f] hover:bg-[#e0fbf9] hover:text-[#08a89f] disabled:opacity-100! disabled:border-[#08a89f] disabled:bg-[#08a89f] disabled:text-white"
+              className="relative grid h-5 w-5 place-items-center rounded-full border-2 border-[#c3ccd4] text-transparent transition hover:border-[#08a89f] hover:bg-[#e0fbf9] hover:text-[#08a89f] disabled:opacity-100! disabled:border-[#08a89f] disabled:bg-[#08a89f] disabled:text-white"
             >
               <span className="sr-only">Marcar como resuelto</span>
               <CheckIcon />
@@ -305,7 +305,7 @@ export default async function SeguimientosPage({
           // Solo quien lo anotó lo resuelve: los demás ven el círculo inactivo.
           <span
             title={`Solo ${f.owner.name} puede marcarlo como resuelto`}
-            className="mt-0.5 block h-5 w-5 shrink-0 cursor-help rounded-full border-2 border-dashed border-[#d5dbe0]"
+            className="relative mt-0.5 block h-5 w-5 shrink-0 cursor-help rounded-full border-2 border-dashed border-[#d5dbe0]"
           >
             <span className="sr-only">Solo {f.owner.name} puede marcarlo como resuelto</span>
           </span>
@@ -394,7 +394,7 @@ export default async function SeguimientosPage({
       </header>
       <SeguimientosTabs active="seguimientos" />
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="relative flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
           {todayDaily && (
             <Link
@@ -561,7 +561,7 @@ export default async function SeguimientosPage({
                         <input type="hidden" name="done" value="0" />
                         <SubmitButton
                           pendingLabel={<CheckIcon />}
-                          className="grid h-5 w-5 place-items-center rounded-full border-2 border-[#08a89f] bg-[#08a89f] text-white transition hover:border-[#c3ccd4] hover:bg-white hover:text-[#c3ccd4]"
+                          className="relative grid h-5 w-5 place-items-center rounded-full border-2 border-[#08a89f] bg-[#08a89f] text-white transition hover:border-[#c3ccd4] hover:bg-white hover:text-[#c3ccd4]"
                         >
                           <span className="sr-only">Reabrir</span>
                           <CheckIcon />

@@ -49,7 +49,7 @@ export default async function BolsaPage() {
           Saldo por cliente (incluye arrastre de horas sobrantes) y registro de horas
         </p>
       </header>
-      <div className="flex-1 space-y-6 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-6 overflow-y-auto p-6">
         <div className="overflow-hidden rounded-xl border border-[#e6e8eb] bg-white">
           <table className="w-full text-sm">
             <thead>

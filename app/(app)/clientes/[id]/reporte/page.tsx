@@ -182,7 +182,7 @@ export default async function ClientReportPage({
         />
       </header>
 
-      <div className="flex-1 space-y-6 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-6 overflow-y-auto p-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <StatCard
             label="Total solicitudes"

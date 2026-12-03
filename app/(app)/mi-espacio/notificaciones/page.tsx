@@ -68,7 +68,7 @@ export default async function MisNotificacionesPage() {
         </div>
       </header>
 
-      <div className="flex-1 space-y-6 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-6 overflow-y-auto p-6">
         {pending.length > 0 && (
           <section className="rounded-xl border border-[#fda565] bg-[#fdf1e3]/60 p-4">
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#9a5a25]">

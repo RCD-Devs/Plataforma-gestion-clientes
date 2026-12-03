@@ -115,7 +115,7 @@ export default async function ClienteFichaPage({ params }: { params: Promise<{ i
         </div>
       </header>
 
-      <div className="flex-1 space-y-6 overflow-y-auto bg-[#f7f8fa] p-6">
+      <div className="relative flex-1 space-y-6 overflow-y-auto bg-[#f7f8fa] p-6">
         {hasBag && current ? (
           <section className="overflow-hidden rounded-2xl border border-[#e6e8eb] bg-white">
             <div className="grid lg:grid-cols-[1.4fr_1fr]">
