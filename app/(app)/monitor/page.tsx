@@ -123,7 +123,7 @@ export default async function MonitorPage({
         </div>
       </header>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-5 overflow-y-auto p-6">
         {!isMonitorConfigured() && (
           <div className="rounded-xl border border-[#fda565] bg-[#feede6] px-4 py-3 text-sm text-[#9a4a1e]">
             <strong>Falta configurar MONITOR_ENCRYPTION_KEY</strong> en las variables de entorno. Sin ella no se pueden registrar sitios

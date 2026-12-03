@@ -136,7 +136,7 @@ export default async function MonitorSitePage({
         </div>
       </header>
 
-      <div className="flex-1 space-y-5 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-5 overflow-y-auto p-6">
         {site.archivedAt && (
           <section className={`${card} border-[#d5dbe1] p-4`}>
             <p className="text-sm text-[#4b5563]">

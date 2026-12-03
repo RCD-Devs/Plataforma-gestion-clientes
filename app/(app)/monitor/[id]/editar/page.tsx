@@ -42,7 +42,7 @@ export default async function EditarSitioPage({
         <h1 className="mt-1 font-brand text-base font-semibold">Editar sitio</h1>
       </header>
 
-      <div className="flex-1 space-y-8 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-8 overflow-y-auto p-6">
         <form action={updateMonitoredSite} className="max-w-xl space-y-4">
           <input type="hidden" name="id" value={site.id} />
           {error && SITE_FORM_ERRORS[error] && (

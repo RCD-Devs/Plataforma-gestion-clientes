@@ -155,7 +155,7 @@ export default async function DashboardPage() {
       <header className="border-b border-[#e6e8eb] bg-white px-6 py-3">
         <h1 className="font-brand text-base font-semibold">Dashboard general</h1>
       </header>
-      <div className="flex-1 space-y-6 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-6 overflow-y-auto p-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <StatCard
             label="Solicitudes abiertas"

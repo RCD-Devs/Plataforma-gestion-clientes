@@ -32,7 +32,7 @@ export default async function NotificacionesPage() {
           Correos enviados a clientes y actividad reciente del equipo
         </p>
       </header>
-      <div className="grid flex-1 gap-6 overflow-y-auto p-6 lg:grid-cols-2">
+      <div className="relative grid flex-1 gap-6 overflow-y-auto p-6 lg:grid-cols-2">
         <section>
           <h2 className="mb-2 text-sm font-semibold text-[#6b7280]">
             Correos a clientes

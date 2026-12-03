@@ -140,7 +140,7 @@ export function DragColumns({
   }
 
   return (
-    <div className={className}>
+    <div className={`relative ${className}`}>
       {statuses.map((s) => {
         const colItems = items.filter((c) => c.status === s.code);
         const over = dragOverCode === s.code;
@@ -176,7 +176,7 @@ export function DragColumns({
                 {colItems.length}
               </span>
             </div>
-            <div className={`flex flex-col ${listClassName}`}>
+            <div className={`relative flex flex-col ${listClassName}`}>
               {colItems.map((c) => (
                 <div
                   key={c.id}

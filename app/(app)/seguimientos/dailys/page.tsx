@@ -125,7 +125,7 @@ export default async function DailysPage({
       </header>
       <SeguimientosTabs active="dailys" />
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="relative flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
           {/* Equipos */}
           <nav aria-label="Equipo" className={`flex flex-wrap gap-2 ${teams.length === 1 ? "hidden" : ""}`}>

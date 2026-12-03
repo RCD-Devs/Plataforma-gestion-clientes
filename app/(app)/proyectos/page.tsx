@@ -113,7 +113,7 @@ export default async function ProyectosPage({
         </div>
       </header>
 
-      <div className="flex-1 space-y-8 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-8 overflow-y-auto p-6">
         {byClient.size === 0 && (
           <div className="rounded-2xl border border-dashed border-[#d5dbe1] bg-white px-6 py-14 text-center">
             <div className="text-3xl" aria-hidden>

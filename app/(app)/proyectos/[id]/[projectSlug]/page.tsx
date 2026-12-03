@@ -102,7 +102,7 @@ export default async function ProyectoPage({
         </p>
       </header>
 
-      <div className="flex-1 space-y-6 overflow-y-auto p-6">
+      <div className="relative flex-1 space-y-6 overflow-y-auto p-6">
         {error === "fechas" && (
           <div className="rounded-lg border border-[#fda565] bg-[#feede6] px-3 py-2 text-sm text-[#9a4a1e]">
             La fecha de término no puede ser anterior a la de inicio.

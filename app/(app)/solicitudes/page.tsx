@@ -68,7 +68,7 @@ export default async function SolicitudesPage({
         <Filters clients={clients} users={users} teams={teams} projects={projects} statuses={statuses} />
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="relative flex-1 overflow-y-auto p-6">
         <div className="mb-3 text-sm text-[#6b7280]">
           {requests.length} solicitudes · {hoursLabel(totalHours)} cargadas
         </div>

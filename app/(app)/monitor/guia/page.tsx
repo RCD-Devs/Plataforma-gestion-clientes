@@ -30,7 +30,7 @@ export default async function MonitorGuiaPage() {
         <h1 className="mt-1 font-brand text-base font-semibold">Guía de Monitor WP</h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="relative flex-1 overflow-y-auto p-6">
         <div className="max-w-3xl space-y-5 text-sm leading-relaxed text-[#2b3640]">
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {[

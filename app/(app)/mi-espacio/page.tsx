@@ -192,7 +192,7 @@ export default async function MiEspacioPage({
       </header>
 
         {asList ? (
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="relative flex-1 overflow-y-auto p-6">
             <div className="overflow-x-auto rounded-xl border border-[#e4e8ec] bg-white">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>

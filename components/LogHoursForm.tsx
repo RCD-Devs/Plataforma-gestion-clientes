@@ -47,7 +47,7 @@ export function LogHoursForm({ requestId }: { requestId: string }) {
         {MODES.map((m) => (
           <label
             key={m.value}
-            className={`flex-1 cursor-pointer rounded-md py-1 text-center text-xs font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#0bdbcf] ${
+            className={`relative flex-1 cursor-pointer rounded-md py-1 text-center text-xs font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#0bdbcf] ${
               mode === m.value ? "bg-[#081826] text-white" : "text-[#6b7280] hover:bg-[#f3f4f6]"
             }`}
           >
