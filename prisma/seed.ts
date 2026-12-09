@@ -6,6 +6,7 @@ import { seedRoles } from "../scripts/seed-roles";
 import { seedClientCodes } from "../scripts/seed-client-codes";
 import { seedClientSlugs } from "../scripts/seed-client-slugs";
 import { seedProjectSlugs } from "../scripts/seed-project-slugs";
+import { seedProtocols } from "../scripts/seed-protocols";
 
 const prisma = new PrismaClient();
 
@@ -476,6 +477,8 @@ main()
   .then(() => seedClientCodes(prisma))
   .then(() => seedClientSlugs(prisma))
   .then(() => seedProjectSlugs(prisma))
+  // Después de seedRoles: los ítems toman el rol por nombre.
+  .then(() => seedProtocols(prisma))
   .catch((e) => {
     console.error(e);
     process.exit(1);

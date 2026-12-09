@@ -52,10 +52,10 @@ model Client {
 
   // Reporte de dedicación (planilla Sheets): servicio que se le presta y
   // equipos que lo atienden — más de uno = "Continuidad".
-  servicio String?
+  servicio      String?
   // Nombre del cliente en la planilla (si difiere del de RGC).
   nombreReporte String?
-  teams    Team[]  @relation("clientTeams")
+  teams         Team[]  @relation("clientTeams")
 
   accountManagerId String?
   accountManager   User?   @relation("clientAccountManager", fields: [accountManagerId], references: [id])
@@ -96,11 +96,24 @@ model Project {
   // después son adicionales y deben quedar dentro de startDate–endDate.
   baselineAt     DateTime?
 
+  // Perfil para correr protocolos (docs/funcional-checklist-y-protocolos.md):
+  // la plataforma y las tres casillas filtran los ítems por «Aplica a», y
+  // launchDate da las fechas límite de los ítems con momento.
+  platform   String?
+  ecommerce  Boolean   @default(false)
+  migration  Boolean   @default(false)
+  multilang  Boolean   @default(false)
+  launchDate DateTime?
+  leaderId   String?
+  leader     User?     @relation("projectLeader", fields: [leaderId], references: [id])
+
   clientId String
   client   Client @relation(fields: [clientId], references: [id])
 
-  requests Request[]
-  stages   ProjectStage[]
+  requests     Request[]
+  stages       ProjectStage[]
+  roleOwners   ProjectRoleOwner[]
+  protocolRuns ProtocolRun[]
 
   @@unique([clientId, slug])
   @@index([clientId])
@@ -250,6 +263,10 @@ model User {
   meetingsLed            Meeting[]             @relation("meetingFacilitator")
   followUpsResolved      FollowUp[]            @relation("followUpResolver")
   teamsLed               TeamLead[]
+  protocolsOwned         Protocol[]            @relation("protocolOwner")
+  projectsLed            Project[]             @relation("projectLeader")
+  projectRoles           ProjectRoleOwner[]
+  runItems               RunItem[]             @relation("runItemResponsible")
   stageAllocations       StageAllocation[]
 }
 
@@ -266,8 +283,11 @@ model Role {
   archivedAt DateTime?
   createdAt  DateTime  @default(now())
 
-  permissions RolePermission[]
-  users       UserRole[]
+  permissions   RolePermission[]
+  users         UserRole[]
+  protocolItems ProtocolItem[]
+  projectOwners ProjectRoleOwner[]
+  runItems      RunItem[]
 }
 
 // Un permiso = (rol, acción, alcance). "action" es una de las claves de
@@ -354,6 +374,12 @@ model Request {
   // Otros destinatarios de los cambios de estado, además del solicitante.
   // También los corta emailRequester y las subtareas los heredan.
   notifyEmails   String[]  @default([])
+  // Interna: trabajo derivado de un protocolo (QA, recorridos, fallas). No
+  // aparece en el portal ni envía correos al cliente; sus horas sí cuentan.
+  // Las subtareas lo heredan del padre.
+  internal       Boolean   @default(false)
+  runItemId      String?
+  runItem        RunItem?  @relation(fields: [runItemId], references: [id], onDelete: SetNull)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   finalizedAt    DateTime?
@@ -1058,4 +1084,141 @@ model MonitorFeedSync {
   error        String?
 
   @@index([source, status, finishedAt])
+}
+
+// ---------- Protocolos (docs/funcional-checklist-y-protocolos.md) ----------
+
+// Un protocolo es una plantilla: procedimiento + ítems, versionados. El
+// checklist de lanzamiento es uno más (PRT-LAN).
+model Protocol {
+  id        String   @id @default(cuid())
+  code      String   @unique // PRT-QA; no cambia después de crearlo
+  title     String
+  status    String   @default("POR_CREAR") // POR_CREAR · EN_CONSTRUCCION · VIGENTE · OBSOLETO
+  priority  String   @default("P1")
+  area      String   @default("") // área dueña según el mapa («Coordinación»)
+  ownerId   String?
+  owner     User?    @relation("protocolOwner", fields: [ownerId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  versions ProtocolVersion[]
+}
+
+// Versión publicada (publishedAt) o borrador (null, a lo más uno por
+// protocolo). Lo publicado no se edita: una corrida queda fija a su versión.
+model ProtocolVersion {
+  id              String    @id @default(cuid())
+  protocolId      String
+  protocol        Protocol  @relation(fields: [protocolId], references: [id], onDelete: Cascade)
+  version         Int
+  body            String    @default("") // procedimiento, en texto con formato simple
+  changelog       String    @default("")
+  securityChange  Boolean   @default(false)
+  publishedAt     DateTime?
+  publishedByName String?
+  createdAt       DateTime  @default(now())
+
+  items ProtocolItem[]
+  runs  ProtocolRun[]
+
+  @@unique([protocolId, version])
+}
+
+model ProtocolItem {
+  id        String          @id @default(cuid())
+  versionId String
+  version   ProtocolVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  code      String // único dentro de la versión; no se reutiliza
+  section   String          @default("")
+  text      String
+  area      String          @default("") // responsable como lo dice el documento («Cliente»)
+  roleId    String?
+  role      Role?           @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  evidence  String          @default("")
+  sortOrder Int             @default(0)
+  // Opcionales (los usa PRT-LAN): nivel B·I·D, momento, «Aplica a», protocolo de referencia.
+  level     String?
+  moment    String?
+  appliesTo String[]        @default([])
+  refCode   String?
+
+  @@unique([versionId, code])
+}
+
+// Persona por rol en un proyecto: de aquí sale el responsable de cada ítem.
+model ProjectRoleOwner {
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  roleId    String
+  role      Role    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, roleId])
+}
+
+// Un protocolo corriendo en un proyecto: la planilla.
+model ProtocolRun {
+  id            String          @id @default(cuid())
+  projectId     String
+  project       Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versionId     String
+  version       ProtocolVersion @relation(fields: [versionId], references: [id])
+  name          String          @default("")
+  startedAt     DateTime        @default(now())
+  startedByName String          @default("")
+  readyAt       DateTime? // «Lista para lanzar» (puerta de lanzamiento)
+  closedAt      DateTime?
+
+  items RunItem[]
+
+  @@index([projectId])
+}
+
+// Fila de la planilla. Copia el ítem de la versión (lo publicado no cambia,
+// así que copiar evita joins); custom = ítem propio del proyecto.
+model RunItem {
+  id           String      @id @default(cuid())
+  runId        String
+  run          ProtocolRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  code         String
+  section      String      @default("")
+  text         String
+  area         String      @default("")
+  roleId       String?
+  role         Role?       @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  evidenceHint String      @default("")
+  level        String?
+  moment       String?
+  refCode      String?
+  sortOrder    Int         @default(0)
+  custom       Boolean     @default(false)
+
+  status              String    @default("PENDIENTE") // PENDIENTE · EN_CURSO · LISTO · NO_APLICA · EXCEPCION
+  responsibleId       String?
+  responsible         User?     @relation("runItemResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
+  notes               String    @default("")
+  evidenceUrl         String    @default("")
+  dueDate             DateTime?
+  exceptionApprovedBy String?
+  exceptionDueDate    DateTime?
+  updatedAt           DateTime  @updatedAt
+
+  events   RunItemEvent[]
+  requests Request[]
+
+  @@index([runId])
+  @@index([responsibleId])
+}
+
+model RunItemEvent {
+  id        String   @id @default(cuid())
+  runItemId String
+  runItem   RunItem  @relation(fields: [runItemId], references: [id], onDelete: Cascade)
+  actorName String
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([runItemId])
 }

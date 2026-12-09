@@ -146,6 +146,14 @@ export default async function RequestDetail({
         <div className="mt-1 flex items-center gap-2">
           <ClientTag name={req.client.name} />
           <span className="text-xs text-[#6b7280]">{req.key}</span>
+          {req.internal && (
+            <span
+              title="No aparece en el portal del cliente ni le envía correos"
+              className="rounded bg-[#f3f4f6] px-1.5 py-0.5 text-[10px] font-medium text-[#5d6b77]"
+            >
+              Interna
+            </span>
+          )}
           {req.project && (
             <span className="rounded bg-[#e0fbf9] px-1.5 py-0.5 text-[10px] font-medium text-[#08a89f]">
               {req.project.name}
@@ -543,7 +551,7 @@ export default async function RequestDetail({
                   <span className="break-all">{req.notifyEmails.join(", ")}</span>
                 </Row>
               )}
-              {(req.requesterEmail || req.notifyEmails.length > 0) && (
+              {!req.internal && (req.requesterEmail || req.notifyEmails.length > 0) && (
                 <Row label="Avisos por correo">
                   <EmailRequesterToggle requestId={req.id} value={req.emailRequester} />
                 </Row>

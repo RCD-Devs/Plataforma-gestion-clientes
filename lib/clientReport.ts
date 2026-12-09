@@ -43,8 +43,10 @@ export async function getClientReportData(
   const hasta = hastaParam ? new Date(`${hastaParam}T23:59:59`) : endOfToday();
 
   const [requests, timeEntries, statuses, statusMap] = await Promise.all([
+    // Las internas (QA y protocolos) no son pedidos del cliente: no entran
+    // al SLA ni al listado; sus horas sí (timeEntries, abajo).
     prisma.request.findMany({
-      where: { clientId, createdAt: { gte: desde, lte: hasta } },
+      where: { clientId, internal: false, createdAt: { gte: desde, lte: hasta } },
       include: {
         assignee: true,
         project: { select: { name: true } },

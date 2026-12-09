@@ -42,7 +42,7 @@ export default async function NuevaSolicitudPage({
         <form action={submitClientRequest} className="space-y-3">
           <Field label="Tipo de solicitud">
             <select name="type" className={inputCls} defaultValue={REQUEST_TYPES[0]}>
-              {REQUEST_TYPES.map((t) => (
+              {REQUEST_TYPES.filter((t) => t !== "QA").map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>

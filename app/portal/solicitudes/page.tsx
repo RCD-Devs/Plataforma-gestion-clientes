@@ -28,6 +28,7 @@ export default async function SolicitudesPage({
     prisma.request.findMany({
       where: {
         clientId: client.id,
+        internal: false,
         ...(estado && { status: estado }),
         ...(proyecto && {
           project: { OR: [{ slug: proyecto }, { id: proyecto }] },
