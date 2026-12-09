@@ -34,7 +34,9 @@ export type ActionId =
   | "followups.manage"
   | "dailys.manage"
   | "monitor.view"
-  | "monitor.manage";
+  | "monitor.manage"
+  | "protocols.manage"
+  | "protocols.run";
 
 export const ACTIONS: { key: ActionId; label: string; scopes: Scope[] }[] = [
   {
@@ -136,6 +138,16 @@ export const ACTIONS: { key: ActionId; label: string; scopes: Scope[] }[] = [
     key: "monitor.manage",
     label: "Gestionar Monitor WP: agregar/dar de baja sitios, ver y rotar el secreto de wp-config, ignorar hallazgos",
     scopes: ["all", "none"],
+  },
+  {
+    key: "protocols.manage",
+    label: "Crear y editar protocolos y sus ítems, y publicar versiones (verlos queda abierto a todo el equipo)",
+    scopes: ["all", "none"],
+  },
+  {
+    key: "protocols.run",
+    label: "Correr protocolos en proyectos: perfil del proyecto, persona por rol, reasignar, derivar, «No aplica» y cerrar corridas",
+    scopes: ["all", "own_clients", "none"],
   },
 ];
 

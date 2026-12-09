@@ -41,7 +41,9 @@ export async function resolveProjectId(param: string): Promise<string | null> {
 
 // Carga un proyecto con todo lo necesario para ficha/portal: horas
 // consumidas y línea de tiempo (Gantt + comparativo de demoras).
-export async function loadProjectInsights(projectId: string) {
+// hideInternal (portal): las solicitudes internas no se listan ni salen en
+// el Gantt, pero sus horas sí cuentan en el consumo del proyecto.
+export async function loadProjectInsights(projectId: string, opts: { hideInternal?: boolean } = {}) {
   const [project, statuses] = await Promise.all([
     prisma.project.findUnique({
       where: { id: projectId },
@@ -68,11 +70,12 @@ export async function loadProjectInsights(projectId: string) {
   const hoursByRequest = new Map(
     project.requests.map((r) => [r.id, r.timeEntries.reduce((a, t) => a + t.hours, 0)]),
   );
+  const requests = opts.hideInternal ? project.requests.filter((r) => !r.internal) : project.requests;
   const timeline = buildProjectTimeline({
     startDate: project.startDate,
     endDate: project.endDate,
     stages: project.stages,
-    requests: project.requests.map((r) => ({
+    requests: requests.map((r) => ({
       id: r.id,
       key: r.key,
       title: r.title,
@@ -87,7 +90,7 @@ export async function loadProjectInsights(projectId: string) {
   });
 
   return {
-    project,
+    project: { ...project, requests },
     timeline,
     finalCodes,
     hoursByRequest,

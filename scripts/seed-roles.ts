@@ -47,6 +47,8 @@ const DEFAULT_PERMISSIONS: [string, ActionId, Scope][] = [
   ["ADMIN", "dailys.manage", "all"],
   ["ADMIN", "monitor.view", "all"],
   ["ADMIN", "monitor.manage", "all"],
+  ["ADMIN", "protocols.manage", "all"],
+  ["ADMIN", "protocols.run", "all"],
 
   ["LIDER_AREA", "requests.access", "all"],
   ["LIDER_AREA", "requests.assign", "all"],
@@ -60,6 +62,7 @@ const DEFAULT_PERMISSIONS: [string, ActionId, Scope][] = [
   ["LIDER_AREA", "followups.view_all", "all"],
   ["LIDER_AREA", "followups.manage", "all"],
   ["LIDER_AREA", "dailys.manage", "own_teams"],
+  ["LIDER_AREA", "protocols.run", "all"],
 
   ["COORDINADOR_CUENTA", "requests.access", "own_clients"],
   ["COORDINADOR_CUENTA", "requests.assign", "all"],
@@ -67,6 +70,7 @@ const DEFAULT_PERMISSIONS: [string, ActionId, Scope][] = [
   ["COORDINADOR_CUENTA", "clients.view", "own_clients"],
   ["COORDINADOR_CUENTA", "reports.export", "own_clients"],
   ["COORDINADOR_CUENTA", "projects.view", "own_clients"],
+  ["COORDINADOR_CUENTA", "protocols.run", "own_clients"],
 
   ["DISENADOR_UXUI", "requests.access", "assigned"],
   ["SEO", "requests.access", "assigned"],

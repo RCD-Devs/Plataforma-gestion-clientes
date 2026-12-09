@@ -46,7 +46,7 @@ export async function PortalDashboard({ client }: { client: Client }) {
       select: {
         hours: true,
         date: true,
-        request: { select: { key: true, title: true, type: true, projectId: true } },
+        request: { select: { key: true, title: true, type: true, projectId: true, internal: true } },
       },
     }),
     prisma.user.findMany({
@@ -56,12 +56,12 @@ export async function PortalDashboard({ client }: { client: Client }) {
     }),
     prisma.project.findMany({
       where: { clientId: client.id },
-      include: { requests: { where: { archivedAt: null, deletedAt: null }, select: { status: true } } },
+      include: { requests: { where: { archivedAt: null, deletedAt: null, internal: false }, select: { status: true } } },
       orderBy: { createdAt: "asc" },
     }),
     prisma.request.groupBy({
       by: ["status"],
-      where: { clientId: client.id },
+      where: { clientId: client.id, internal: false },
       _count: true,
     }),
     getStatuses(),
@@ -87,12 +87,13 @@ export async function PortalDashboard({ client }: { client: Client }) {
     })),
   );
   const taskTitle = new Map(cycleEntries.map((e) => [e.request.key, e.request.title]));
+  // Las internas (QA y protocolos) suman horas pero no se nombran ni enlazan.
   const byTask = toSlices(
-    [...sum((e) => e.request.key).entries()].map(([key, value]) => ({
-      label: `${key} · ${taskTitle.get(key)}`,
-      value,
-      href: `/portal/solicitud/${key}`,
-    })),
+    [...sum((e) => (e.request.internal ? "" : e.request.key)).entries()].map(([key, value]) =>
+      key
+        ? { label: `${key} · ${taskTitle.get(key)}`, value, href: `/portal/solicitud/${key}` }
+        : { label: "Control de calidad interno", value },
+    ),
   );
   const byType = toSlices([...sum((e) => e.request.type).entries()].map(([label, value]) => ({ label, value })));
   const tabs = [

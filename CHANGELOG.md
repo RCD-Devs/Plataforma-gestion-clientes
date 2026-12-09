@@ -4,6 +4,24 @@ Formato libre, en español, agrupado por fecha — no todos los commits, los
 hitos. Para el detalle línea por línea, `git log`. El roadmap completo
 (checklist, decisiones, pendientes) vive en el artifact publicado, no acá.
 
+## 2026-12-09
+
+- **Protocolos** (`docs/funcional-checklist-y-protocolos.md`): cada protocolo
+  es una plantilla versionada (procedimiento + ítems) que se corre en un
+  proyecto como una planilla: estado, responsable, notas, evidencia e
+  historial por ítem, «No aplica» con motivo, excepciones en ítems «I» e ítems
+  propios. El checklist de lanzamiento es el protocolo `PRT-LAN`, con puerta
+  de lanzamiento. Vista `/protocolos` (mapa, ficha, editor de borrador) y
+  sección «Protocolos» en la ficha del proyecto (perfil, persona por rol,
+  corridas). Carga inicial desde `docs/` en cada deploy, solo de lo que falta
+  (`scripts/seed-protocols.ts`). Permisos `protocols.manage` y `protocols.run`.
+- **Derivar** un ítem crea una **solicitud interna** (`Request.internal`,
+  heredado por las subtareas): no aparece en el portal ni envía correos al
+  cliente; sus horas sí cuentan. Tipo de solicitud «QA».
+- **Sidebar agrupado** (Clientes y proyectos · Calidad y sitios · Equipo y
+  reportes) para que quepa en 1366×768; «Nueva solicitud» como botón y
+  Administración y «Cerrar sesión» como íconos.
+
 ## 2026-11-30
 
 - **Monitor WP** (`monitor-wp-rcd-spec.md`): inventario técnico y de seguridad

@@ -68,9 +68,12 @@ const {
   deleteClient,
   updateRequestDetails,
   updateScheduleBlock,
+  createSubtask,
+  deriveRunItem,
 } = await import(
   "@/app/actions"
 );
+const { saveProjectProfile, startRun, updateRunItem } = await import("@/app/(app)/protocolos/actions");
 
 // Nuevo #3 — CI solo corre `prisma db push`, no el seed completo (que trae
 // data de ejemplo). Role/RolePermission necesitan poblarse acá con el
@@ -565,6 +568,94 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(pu.isActive).toBe(false);
       expect(pu.clientId).toBeNull();
       await prisma.user.delete({ where: { id: portalUser.id } });
+    });
+
+    it("protocolos: la persona del rol recibe el ítem, lo deriva sin requests.assign y la tarea es interna", async () => {
+      const devRow = await prisma.user.create({
+        data: {
+          name: "Dev Test",
+          email: `dev-${suffix}@test.local`,
+          role: "DESARROLLADOR",
+          roles: { create: { roleId: desarrolladorRoleId } },
+        },
+      });
+      const dev = await asSessionUser(devRow);
+      const project = await prisma.project.create({ data: { name: `Proyecto ${suffix}`, clientId: clientA.id } });
+      const protocol = await prisma.protocol.create({
+        data: {
+          code: `PRT-T${suffix}`,
+          title: "Protocolo de prueba",
+          versions: {
+            create: {
+              version: 1,
+              publishedAt: new Date(),
+              items: {
+                create: [
+                  { code: "01", text: "Recorrido del sitio", roleId: desarrolladorRoleId, sortOrder: 0, moment: "−1 sem" },
+                  { code: "02", text: "Aprobación", area: "Cliente", sortOrder: 1 },
+                  { code: "03", text: "Solo Shopify", appliesTo: ["SHOP"], sortOrder: 2 },
+                ],
+              },
+            },
+          },
+        },
+      });
+
+      // Coordinador del cliente (protocols.run sobre sus clientes) arma el perfil y corre el protocolo.
+      currentUser = coordA;
+      const profile = new FormData();
+      profile.set("platform", "WP");
+      profile.set("launchDate", "2027-03-15");
+      profile.set(`role_${desarrolladorRoleId}`, dev.id);
+      await saveProjectProfile(project.id, profile);
+      const runForm = new FormData();
+      runForm.set("protocolId", protocol.id);
+      await expect(startRun(project.id, runForm)).rejects.toThrow(/redirect:\/protocolos\/corridas\//);
+      const run = await prisma.protocolRun.findFirstOrThrow({
+        where: { projectId: project.id },
+        include: { items: { orderBy: { sortOrder: "asc" } } },
+      });
+      expect(run.items.map((i) => i.code)).toEqual(["01", "02"]); // «Solo Shopify» no aplica a WordPress
+      const [mine, other] = run.items;
+      expect(mine.responsibleId).toBe(dev.id);
+      expect(mine.dueDate?.toISOString().slice(0, 10)).toBe("2027-03-08");
+
+      // El desarrollador trabaja su ítem, pero no marca «No aplica» ni toca ítems ajenos.
+      currentUser = dev;
+      expect((await updateRunItem(mine.id, { status: "NO_APLICA", notes: "x" })).error).toBeTruthy();
+      expect((await updateRunItem(other.id, { notes: "hola" })).error).toBeTruthy();
+      const fd = new FormData();
+      fd.set("title", "Recorrido de navegación");
+      fd.set("assigneeId", admin.id); // coordB quedó inactivo en un test anterior
+      const derived = await deriveRunItem(mine.id, fd);
+      expect(derived.error).toBeUndefined();
+      const task = await prisma.request.findUniqueOrThrow({
+        where: { key: derived.key },
+        include: { collaborators: true },
+      });
+      expect(task).toMatchObject({ internal: true, runItemId: mine.id, assigneeId: admin.id, projectId: project.id, type: "QA" });
+      expect(task.collaborators.map((c) => c.userId)).toEqual([dev.id]);
+      expect((await prisma.runItem.findUniqueOrThrow({ where: { id: mine.id } })).status).toBe("EN_CURSO");
+
+      // Las subtareas heredan «interna», y una interna no avisa al cliente aunque tenga solicitante.
+      currentUser = admin;
+      const sub = new FormData();
+      sub.set("title", "Falla en el menú");
+      await createSubtask(task.id, sub);
+      const bug = await prisma.request.findFirstOrThrow({ where: { parentId: task.id } });
+      expect(bug.internal).toBe(true);
+      await prisma.request.update({ where: { id: task.id }, data: { requesterEmail: "cliente@test.local", emailRequester: true } });
+      await changeStatus(task.id, "FINALIZADA");
+      expect(await prisma.notification.count({ where: { recipientEmail: "cliente@test.local", requestId: task.id } })).toBe(0);
+
+      await prisma.notification.deleteMany({ where: { requestId: { in: [task.id, bug.id] } } });
+      await prisma.activity.deleteMany({ where: { requestId: { in: [task.id, bug.id] } } });
+      await prisma.request.deleteMany({ where: { id: { in: [bug.id, task.id] } } });
+      await prisma.protocolRun.delete({ where: { id: run.id } });
+      await prisma.protocol.delete({ where: { id: protocol.id } });
+      await prisma.project.delete({ where: { id: project.id } });
+      await prisma.notification.deleteMany({ where: { recipientEmail: { in: [dev.email, admin.email] } } });
+      await prisma.user.delete({ where: { id: dev.id } });
     });
 
     it("workClientsWhere: rol sin clients.view ve los clientes donde es miembro; Admin ve todos", async () => {

@@ -14,7 +14,7 @@ export default async function PortalProyectoPage({ params }: { params: Promise<{
   const { id: rawId } = await params;
   const id = (await resolveProjectId(rawId)) ?? "";
   const ctx = await requirePortalUser();
-  const insights = await loadProjectInsights(id);
+  const insights = await loadProjectInsights(id, { hideInternal: true });
   // Un cliente solo ve proyectos propios (y no archivados).
   if (!insights || insights.project.clientId !== ctx.client.id || insights.project.archivedAt) notFound();
   const { project, timeline, hoursByRequest, consumedHours, finalCodes } = insights;

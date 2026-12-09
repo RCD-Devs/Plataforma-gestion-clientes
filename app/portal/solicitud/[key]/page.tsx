@@ -28,7 +28,7 @@ export default async function PortalRequestDetail({
       comments: { where: { isInternal: false }, orderBy: { createdAt: "asc" } },
     },
   });
-  if (!req || req.clientId !== client.id) notFound();
+  if (!req || req.clientId !== client.id || req.internal) notFound();
 
   return (
     <PortalShell {...shellProps(ctx)}>

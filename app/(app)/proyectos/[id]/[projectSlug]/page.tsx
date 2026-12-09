@@ -21,6 +21,7 @@ import { Bar } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursLabel, shortDate } from "@/lib/format";
 import { toDateInput } from "@/lib/dates";
+import { ProjectProtocols } from "@/components/protocols/ProjectProtocols";
 
 export const dynamic = "force-dynamic";
 
@@ -327,6 +328,8 @@ export default async function ProyectoPage({
             </div>
           )}
         </section>
+
+        <ProjectProtocols projectId={project.id} client={project.client} user={user} teamUsers={teamUsers} />
 
         <section>
           <h2 className="mb-2 text-sm font-semibold text-[#5d6b77]">Tareas ({project.requests.length})</h2>

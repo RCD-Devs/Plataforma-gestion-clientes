@@ -35,6 +35,7 @@ export const REQUEST_TYPES = [
   "SEO",
   "Contenido",
   "Bug / Corrección",
+  "QA",
   "Analítica",
   "Otro",
 ];

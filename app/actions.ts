@@ -32,7 +32,7 @@ import { sniffFile } from "@/lib/files";
 import { deleteFromStorage } from "@/lib/storage";
 import crypto from "crypto";
 import { notifyClient, notifyTeam, notifyMention, notifyReply, notifyNewTask } from "@/lib/email";
-import { PRIORITY_MAP } from "@/lib/constants";
+import { PRIORITY_MAP, REQUEST_TYPES } from "@/lib/constants";
 import { getStatusMap, getStatuses } from "@/lib/statuses";
 import { autoResolveFollowUps } from "@/lib/followUpAutoResolve";
 import { isValidEmail, parseEmailList } from "@/lib/validate";
@@ -343,10 +343,12 @@ function emailsRequester(req: { requesterEmail: string; emailRequester: boolean 
 
 // Avisos de estado (también el de creación): al solicitante y a los correos adicionales.
 async function notifyStatusRecipients(
-  req: { id: string; requesterEmail: string; notifyEmails: string[]; emailRequester: boolean },
+  req: { id: string; requesterEmail: string; notifyEmails: string[]; emailRequester: boolean; internal?: boolean },
   message: { title: string; body: string },
   actorEmail: string,
 ) {
+  // Interna (derivada de un protocolo): el cliente no sabe que existe.
+  if (req.internal) return;
   const requester = req.requesterEmail.trim();
   const others = req.notifyEmails.filter((e) => e !== requester.toLowerCase());
   for (const to of requester ? [requester, ...others] : others) {
@@ -789,6 +791,7 @@ export async function createSubtask(parentId: string, formData: FormData) {
         requesterEmail: parent.requesterEmail,
         notifyEmails: parent.notifyEmails,
         emailRequester: parent.emailRequester,
+        internal: parent.internal,
         status: "POR_HACER",
       },
     }),
@@ -803,6 +806,87 @@ export async function createSubtask(parentId: string, formData: FormData) {
   });
   refreshLists(parent.key);
   revalidatePath(`/solicitudes/${sub.key}`);
+}
+
+// Derivar trabajo de un ítem de protocolo (docs/funcional-checklist-y-protocolos.md):
+// crea una solicitud INTERNA del proyecto, asignada a cualquier persona del
+// equipo. Puede hacerlo el responsable del ítem o quien tenga protocols.run
+// en el cliente, sin requests.assign. Quien deriva queda de colaborador
+// para poder seguirla.
+export async function deriveRunItem(runItemId: string, formData: FormData): Promise<{ error?: string; key?: string }> {
+  const user = await getSessionUser();
+  if (!user || user.role === "CLIENTE") return { error: "Sesión no válida." };
+  const item = await prisma.runItem.findUnique({
+    where: { id: runItemId },
+    include: {
+      run: {
+        include: {
+          project: { include: { client: true, stages: { select: { id: true, name: true } } } },
+          version: { include: { protocol: { select: { code: true, title: true } } } },
+        },
+      },
+    },
+  });
+  if (!item || item.run.closedAt) return { error: "La corrida está cerrada." };
+  const { project } = item.run;
+  const runner = canOnClient(user.capabilities, "protocols.run", user.id, project.client, user.ownClientIds);
+  if (!runner && item.responsibleId !== user.id) return { error: "Solo el responsable del ítem puede derivarlo." };
+
+  const title = String(formData.get("title") || "").trim().slice(0, 200);
+  const assignee = await prisma.user.findFirst({
+    where: { id: String(formData.get("assigneeId") || ""), isActive: true, role: { not: "CLIENTE" } },
+  });
+  if (!title || !assignee) return { error: "Falta el título o la persona." };
+  const dueStr = String(formData.get("dueDate") || "");
+  const type = String(formData.get("type") || "");
+  const protocol = item.run.version.protocol;
+  const stage = project.stages.find((s) => /\bqa\b/i.test(s.name));
+
+  const req = await withKeyRetry(await clientFolioCode(project.clientId), (key) =>
+    prisma.request.create({
+      data: {
+        key,
+        title,
+        type: REQUEST_TYPES.includes(type) ? type : "QA",
+        description: `${protocol.code} · ${item.code}: ${item.text}\n\nDerivada desde la corrida del protocolo «${protocol.title}». Las fallas se registran como subtareas de tipo «Bug / Corrección».`,
+        clientId: project.clientId,
+        projectId: project.id,
+        stageId: stage?.id ?? null,
+        assigneeId: assignee.id,
+        teamId: assignee.teamId,
+        dueDate: /^\d{4}-\d{2}-\d{2}$/.test(dueStr) ? parseLocalDate(dueStr) : item.dueDate,
+        internal: true,
+        runItemId: item.id,
+        emailRequester: false,
+        status: "POR_HACER",
+        ...(assignee.id !== user.id && { collaborators: { create: { userId: user.id } } }),
+      },
+    }),
+  );
+  await prisma.activity.create({
+    data: {
+      requestId: req.id,
+      type: "created",
+      message: `Creó la tarea interna desde ${protocol.code} · ${item.code} y la asignó a ${assignee.name}`,
+      actorName: user.name,
+    },
+  });
+  await prisma.runItemEvent.create({
+    data: { runItemId: item.id, actorName: user.name, message: `Derivó «${title}» (${req.key}) a ${assignee.name}` },
+  });
+  if (item.status === "PENDIENTE") await prisma.runItem.update({ where: { id: item.id }, data: { status: "EN_CURSO" } });
+  if (assignee.id !== user.id) {
+    await notifyNewTask({
+      to: assignee.email,
+      requestId: req.id,
+      requestKey: req.key,
+      title: `Tienes una nueva tarea: ${req.key}`,
+      body: `${user.name} te asignó "${title}" (${project.client.name} · ${protocol.code} ${item.code}).`,
+    });
+  }
+  refreshLists(req.key);
+  revalidatePath(`/protocolos/corridas/${item.runId}`);
+  return { key: req.key };
 }
 
 export async function addCollaborator(requestId: string, userId: string) {
@@ -891,7 +975,7 @@ export async function markCommentsRead(requestId: string) {
   const allowed =
     user.role === "CLIENTE"
       ? user.clientId === req.clientId
-      : canActOnRequest(user, req) || (await canActAsClient(user, req.clientId));
+      : canActOnRequest(user, req) || (!req.internal && (await canActAsClient(user, req.clientId)));
   if (!allowed) return;
 
   await prisma.commentRead.upsert({
@@ -1644,7 +1728,7 @@ export async function addComment(formData: FormData) {
   // equipo exige sesión interna. El autor sale de la sesión, no del form.
   let authorName: string;
   if (isClient) {
-    if (!user || !(await canActAsClient(user, req.clientId))) return;
+    if (!user || req.internal || !(await canActAsClient(user, req.clientId))) return;
     authorName = user.email;
   } else {
     if (!user || !isTeamRole(user.role)) return;
@@ -1695,7 +1779,7 @@ export async function addComment(formData: FormData) {
   ) {
     await notifyReply({ to: repliedTo.email, requestId, requestKey: req.key, authorName, body });
   }
-  if (!isClient && !isInternal && req?.requesterEmail) {
+  if (!isClient && !isInternal && !req.internal && req.requesterEmail) {
     await notifyClient({
       to: req.requesterEmail,
       requestId,
@@ -1820,9 +1904,9 @@ export async function setClientPriority(
   if (await requestLocked(requestId)) return { ok: false };
   const existing = await prisma.request.findUnique({
     where: { id: requestId },
-    select: { clientId: true },
+    select: { clientId: true, internal: true },
   });
-  if (!existing || !(await canActAsClient(user, existing.clientId))) return { ok: false };
+  if (!existing || existing.internal || !(await canActAsClient(user, existing.clientId))) return { ok: false };
   const req = await prisma.request.update({
     where: { id: requestId },
     data: { clientPriority: v },

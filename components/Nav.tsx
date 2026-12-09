@@ -6,21 +6,51 @@ import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import { logout } from "@/app/actions";
 import { Avatar } from "./ui";
-import { hasAccess, canManageClients, type Capabilities } from "@/lib/permissions";
+import { hasAccess, canManageClients, type ActionId, type Capabilities } from "@/lib/permissions";
 
-const items = [
-  { href: "/mi-espacio", label: "Mi espacio", icon: "▣" },
-  { href: "/seguimientos", label: "Seguimientos", icon: "✓" },
-  { href: "/equipo", label: "Mi equipo", icon: "♟", cap: "team.view_load" as const },
-  { href: "/tablero", label: "Tablero", icon: "▦" },
-  { href: "/solicitudes", label: "Solicitudes", icon: "☰" },
-  { href: "/clientes", label: "Clientes", icon: "◎", cap: "clients.view" as const },
-  { href: "/proyectos", label: "Proyectos", icon: "◫", cap: "projects.view" as const },
-  { href: "/bolsa", label: "Bolsa de horas", icon: "◷", cap: "clients.view" as const },
-  { href: "/dashboard", label: "Dashboard general", icon: "▤", cap: "clients.view" as const },
-  { href: "/monitor", label: "Monitor WP", icon: "◉", cap: "monitor.view" as const },
-  { href: "/notificaciones", label: "Notificaciones", icon: "✷", cap: "clients.view" as const },
-  { href: "/admin", label: "Administración", icon: "⚙", admin: true },
+type NavItem = { href: string; label: string; icon: string; cap?: ActionId; external?: boolean };
+
+// Uso diario arriba y suelto; el resto en grupos desplegables para que el
+// menú de quien tiene todos los permisos quepa en 1366×768. Un grupo que
+// para alguien tendría un solo enlace se muestra suelto (ver Sidebar).
+const groups: { label: string | null; items: NavItem[] }[] = [
+  {
+    label: null,
+    items: [
+      { href: "/mi-espacio", label: "Mi espacio", icon: "▣" },
+      { href: "/seguimientos", label: "Seguimientos", icon: "✓" },
+      { href: "/tablero", label: "Tablero", icon: "▦" },
+      { href: "/solicitudes", label: "Solicitudes", icon: "☰" },
+    ],
+  },
+  {
+    label: "Clientes y proyectos",
+    items: [
+      { href: "/clientes", label: "Clientes", icon: "◎", cap: "clients.view" },
+      { href: "/proyectos", label: "Proyectos", icon: "◫", cap: "projects.view" },
+      { href: "/bolsa", label: "Bolsa de horas", icon: "◷", cap: "clients.view" },
+      { href: "/portal", label: "Portal del cliente", icon: "◑", external: true },
+    ],
+  },
+  {
+    label: "Calidad y sitios",
+    items: [
+      { href: "/protocolos", label: "Protocolos", icon: "◇" },
+      { href: "/monitor", label: "Monitor WP", icon: "◉", cap: "monitor.view" },
+    ],
+  },
+  {
+    label: "Equipo y reportes",
+    items: [
+      { href: "/equipo", label: "Mi equipo", icon: "♟", cap: "team.view_load" },
+      { href: "/dashboard", label: "Dashboard general", icon: "▤", cap: "clients.view" },
+      { href: "/notificaciones", label: "Notificaciones", icon: "✷", cap: "clients.view" },
+    ],
+  },
+];
+const items: NavItem[] = [
+  ...groups.flatMap((g) => g.items),
+  { href: "/admin", label: "Administración", icon: "⚙" },
 ];
 
 // Vista de origen de una tarea: la última página (con sus filtros) que no
@@ -83,6 +113,48 @@ export function Sidebar({
   const [open, setOpen] = useState(false);
   const closeOnNavigate = () => setOpen(false);
 
+  const isActive = (href: string) => activePath === href || activePath.startsWith(href + "/");
+  const visible = groups.map((g) => ({
+    ...g,
+    items: g.items.filter((it) => !it.cap || hasAccess(user.capabilities, it.cap)),
+  }));
+  // Grupos abiertos: el de la página actual se abre solo; lo que la persona
+  // abre o cierra a mano se respeta mientras navega (el layout no se
+  // desmonta entre páginas).
+  const activeGroup = visible.find((g) => g.label && g.items.some((it) => isActive(it.href)))?.label;
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(activeGroup ? [activeGroup] : []));
+  useEffect(() => {
+    if (activeGroup) setOpenGroups((s) => (s.has(activeGroup) ? s : new Set(s).add(activeGroup)));
+  }, [activeGroup]);
+  const toggleGroup = (label: string, isOpen: boolean) =>
+    setOpenGroups((s) => {
+      if (s.has(label) === isOpen) return s;
+      const next = new Set(s);
+      if (isOpen) next.add(label);
+      else next.delete(label);
+      return next;
+    });
+
+  const link = (it: NavItem, nested = false) => (
+    <Link
+      key={it.href}
+      href={it.href}
+      target={it.external ? "_blank" : undefined}
+      onClick={closeOnNavigate}
+      className={`mb-0.5 flex items-center gap-3 rounded-lg py-2 text-sm transition ${nested ? "pl-5 pr-3" : "px-3"} ${
+        isActive(it.href) && !it.external
+          ? "bg-[#0bdbcf]/10 font-semibold text-[#0bdbcf]"
+          : "text-white/80 hover:bg-white/5 hover:text-white"
+      }`}
+    >
+      <span className="w-4 text-center text-base" aria-hidden="true">
+        {it.icon}
+      </span>
+      {it.label}
+      {it.external && <span className="ml-auto text-xs text-white/40" aria-hidden="true">↗</span>}
+    </Link>
+  );
+
   return (
     <>
       <div className="flex items-center justify-between border-b border-[#0e2436] bg-[#081826] px-4 py-2.5 md:hidden">
@@ -125,54 +197,41 @@ export function Sidebar({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-2">
-          {items.map((it) => {
-            if (it.cap && !hasAccess(user.capabilities, it.cap)) return null;
-            if (it.admin && !canManageClients(user)) return null;
-            const active =
-              activePath === it.href || activePath.startsWith(it.href + "/");
-            return (
-              <Link
-                key={it.href}
-                href={it.href}
-                onClick={closeOnNavigate}
-                className={`mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${
-                  active
-                    ? "bg-[#0bdbcf]/10 font-semibold text-[#0bdbcf]"
-                    : "text-white/80 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <span className="w-4 text-center text-base" aria-hidden="true">
-                  {it.icon}
-                </span>
-                {it.label}
-              </Link>
-            );
-          })}
-          <div className="mx-3 my-3 border-t border-white/10" />
           <Link
             href="/solicitar"
             onClick={closeOnNavigate}
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/80 hover:bg-white/5 hover:text-white"
+            className="mb-3 flex items-center justify-center gap-2 rounded-lg bg-[#0bdbcf] px-3 py-2 text-sm font-semibold text-[#081826] hover:bg-[#0bdbcf]/90"
           >
-            <span className="w-4 text-center text-base" aria-hidden="true">+</span>
+            <span aria-hidden="true">+</span>
             Nueva solicitud
           </Link>
-          <Link
-            href="/portal"
-            target="_blank"
-            onClick={closeOnNavigate}
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/80 hover:bg-white/5 hover:text-white"
-          >
-            <span className="w-4 text-center text-base" aria-hidden="true">◑</span>
-            Portal del cliente
-          </Link>
+          {visible.map((g) => {
+            if (g.items.length === 0) return null;
+            if (!g.label || g.items.length === 1) return g.items.map((it) => link(it));
+            return (
+              <details
+                key={g.label}
+                open={openGroups.has(g.label)}
+                onToggle={(e) => toggleGroup(g.label!, e.currentTarget.open)}
+                className="group mt-1"
+              >
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/50 hover:text-white/80 [&::-webkit-details-marker]:hidden">
+                  <span className="w-3 text-center transition group-open:rotate-90" aria-hidden="true">
+                    ▸
+                  </span>
+                  {g.label}
+                </summary>
+                {g.items.map((it) => link(it, true))}
+              </details>
+            );
+          })}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
+        <div className="flex items-center gap-1 border-t border-white/10 p-3">
           <Link
             href="/perfil"
             onClick={closeOnNavigate}
-            className="flex items-center gap-2 rounded-lg p-1 -m-1 hover:bg-white/5"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 -m-1 hover:bg-white/5"
           >
             <Avatar name={user.name} color={user.color} photo={user.photo} size={30} />
             <div className="min-w-0 leading-tight">
@@ -184,9 +243,26 @@ export function Sidebar({
               </div>
             </div>
           </Link>
-          <form action={logout} className="mt-2">
-            <button className="w-full rounded-md border border-white/15 py-1.5 text-xs text-white/80 hover:bg-white/5 hover:text-white">
-              Cerrar sesión
+          {canManageClients(user) && (
+            <Link
+              href="/admin"
+              onClick={closeOnNavigate}
+              title="Administración"
+              aria-label="Administración"
+              className={`rounded-md p-2 text-base hover:bg-white/5 hover:text-white ${
+                isActive("/admin") ? "text-[#0bdbcf]" : "text-white/70"
+              }`}
+            >
+              ⚙
+            </Link>
+          )}
+          <form action={logout}>
+            <button
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+              className="rounded-md p-2 text-base text-white/70 hover:bg-white/5 hover:text-white"
+            >
+              ⏻
             </button>
           </form>
         </div>

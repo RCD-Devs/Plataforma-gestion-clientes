@@ -18,7 +18,7 @@ export default async function PortalProyectosPage() {
       include: {
         requests: {
           where: { archivedAt: null, deletedAt: null },
-          select: { status: true, timeEntries: { select: { hours: true } } },
+          select: { status: true, internal: true, timeEntries: { select: { hours: true } } },
         },
       },
       orderBy: { name: "asc" },
@@ -38,13 +38,14 @@ export default async function PortalProyectosPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {projects.map((p) => {
             const consumed = p.requests.reduce((a, r) => a + r.timeEntries.reduce((x, t) => x + t.hours, 0), 0);
-            const done = p.requests.filter((r) => finalCodes.has(r.status)).length;
+            const tasks = p.requests.filter((r) => !r.internal);
+            const done = tasks.filter((r) => finalCodes.has(r.status)).length;
             const b = budgetStatus({
               estimatedHours: p.estimatedHours,
               consumedHours: consumed,
               startDate: p.startDate,
               endDate: p.endDate,
-              done: p.requests.length > 0 && done === p.requests.length,
+              done: tasks.length > 0 && done === tasks.length,
             });
             return (
               <Link
@@ -58,9 +59,9 @@ export default async function PortalProyectosPage() {
                   {b.lateDays > 0 && <span className="ml-2 font-semibold text-[#d21f3c]">{b.lateDays} d de atraso</span>}
                 </div>
                 <div className="mt-3 text-xs text-[#5d6b77]">
-                  {done} de {p.requests.length} tareas finalizadas
+                  {done} de {tasks.length} tareas finalizadas
                 </div>
-                <Bar pct={p.requests.length ? (done / p.requests.length) * 100 : 0} />
+                <Bar pct={tasks.length ? (done / tasks.length) * 100 : 0} />
                 {b.hasHours && (
                   <div className="mt-3 text-xs text-[#5d6b77]">
                     Horas: {hoursLabel(consumed)} de {hoursLabel(p.estimatedHours!)}
