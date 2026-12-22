@@ -147,7 +147,7 @@ export function Sidebar({
           : "text-white/80 hover:bg-white/5 hover:text-white"
       }`}
     >
-      <span className="w-4 text-center text-base" aria-hidden="true">
+      <span className="w-4 text-center text-base leading-5" aria-hidden="true">
         {it.icon}
       </span>
       {it.label}
@@ -183,7 +183,7 @@ export function Sidebar({
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="hidden px-5 pb-4 pt-5 md:block">
+        <div className="hidden px-5 pb-3 pt-4 md:block">
           <Image
             src="/brand/logo.png"
             alt="REVO"
@@ -196,7 +196,7 @@ export function Sidebar({
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-2">
+        <nav className="flex-1 overflow-y-auto px-3 py-2 [scrollbar-color:rgb(255_255_255/0.2)_transparent]">
           <Link
             href="/solicitar"
             onClick={closeOnNavigate}

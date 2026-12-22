@@ -65,7 +65,9 @@ export function ProjectGantt({
         {ticks.map((t, i) => (
           <div key={i} className="absolute inset-y-0 border-l border-[#f1f3f4]" style={{ left: `${pct(t)}%` }} />
         ))}
-        <div className="absolute inset-y-0 border-l-2 border-[#fb693b]" style={{ left: `${today}%` }} title="Hoy" />
+        {/* -translate-x-full: con el proyecto ya terminado, "hoy" queda en 100% y
+            sus 2px se salían del contenedor, que mostraba una barra horizontal. */}
+        <div className="absolute inset-y-0 -translate-x-full border-l-2 border-[#fb693b]" style={{ left: `${today}%` }} title="Hoy" />
         {children}
       </div>
     </div>

@@ -47,15 +47,12 @@ body {
   text-transform: uppercase;
 }
 
-/* Scrollbars discretos para las columnas del tablero */
-.thin-scroll::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
+/* Barras de scroll delgadas y en gris de marca en toda la app (Chrome, Edge,
+   Firefox). scrollbar-color se hereda; scrollbar-width no, por eso va en *.
+   En Safari/macOS quedan las barras flotantes del sistema. */
+:root {
+  scrollbar-color: #c3ccd3 transparent;
 }
-.thin-scroll::-webkit-scrollbar-thumb {
-  background: #ccd4da;
-  border-radius: 8px;
-}
-.thin-scroll::-webkit-scrollbar-track {
-  background: transparent;
+* {
+  scrollbar-width: thin;
 }

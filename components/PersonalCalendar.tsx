@@ -297,7 +297,7 @@ export function PersonalCalendar({
   }, [items]);
 
   return (
-    <div>
+    <div className="flex min-h-0 flex-1 flex-col">
       {warning && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-[#fda565] bg-[#fdf1e3] px-3 py-2 text-sm text-[#9a5a25]">
           <span>⚠️ {warning}</span>
@@ -306,7 +306,7 @@ export function PersonalCalendar({
           </button>
         </div>
       )}
-      <div ref={scrollRef} className="max-h-[75vh] overflow-auto rounded-xl border border-[#e4e8ec] bg-white">
+      <div ref={scrollRef} className="max-h-[75vh] min-h-80 flex-1 overflow-auto rounded-xl border border-[#e4e8ec] bg-white md:max-h-none">
         <div className={`flex ${days.length > 1 ? "min-w-[820px]" : ""}`}>
           <div className="w-14 shrink-0 border-r border-[#f1f3f4]">
             <div className="h-16 border-b border-[#f1f3f4]" />

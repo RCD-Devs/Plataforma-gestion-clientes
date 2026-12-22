@@ -91,7 +91,10 @@ export default async function PerfilPage({
         </div>
       </div>
 
-      <div className="relative flex-1 overflow-y-auto p-6">
+      {/* En día y semana el panel es columna flex: el calendario toma el alto que
+          queda y es lo único que scrollea (antes el panel y el calendario
+          mostraban cada uno su barra). */}
+      <div className={`relative flex-1 overflow-y-auto p-6 ${activeTab === "calendario" && view !== "mes" ? "flex flex-col" : ""}`}>
         {activeTab === "calendario" ? (
           <CalendarTab
             userId={user.id}

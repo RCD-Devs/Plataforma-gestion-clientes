@@ -38,7 +38,7 @@ export function Board({
   return (
     <DragColumns
       statuses={statuses}
-      className="thin-scroll flex flex-1 gap-4 overflow-x-auto p-6"
+      className="flex flex-1 gap-4 overflow-x-auto p-6"
       columnClassName="w-72"
       listClassName="gap-2"
       emptyLabel="Sin tarjetas"

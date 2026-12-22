@@ -295,10 +295,10 @@ export default async function MiEspacioPage({
         ) : (
           <DragColumns
             statuses={statuses}
-            className="thin-scroll flex min-h-[60vh] flex-1 gap-4 overflow-x-auto p-6"
+            className="flex min-h-[60vh] flex-1 gap-4 overflow-x-auto p-6"
             columnClassName="w-80"
             columnBg="bg-[#eef1f4]"
-            listClassName="thin-scroll min-h-0 flex-1 gap-2.5 overflow-y-auto"
+            listClassName="min-h-0 flex-1 gap-2.5 overflow-y-auto"
             emptyLabel="Sin tareas"
             cards={tasks.map((t) => {
               const due = dueInfo(t.dueDate, finalCodes.has(t.status));

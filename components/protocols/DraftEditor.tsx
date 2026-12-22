@@ -87,7 +87,7 @@ export function DraftEditor({
           Objetivo, cuándo se aplica, alcance, roles, requisitos previos, pasos, evidencia y errores frecuentes. Admite
           **negrita**, `código`, viñetas con «- » y tablas.
         </p>
-        <textarea name="body" defaultValue={body} rows={14} className={`${cell} font-mono text-sm`} />
+        <textarea name="body" defaultValue={body} rows={14} className={`${cell} min-h-40 font-mono text-sm field-sizing-content`} />
       </section>
 
       <section className="rounded-xl border border-[#e4e8ec] bg-white p-5">
@@ -133,7 +133,7 @@ export function DraftEditor({
                       <input name="itemSection" defaultValue={it.section} className={cell} />
                     </td>
                     <td className="py-1 pr-2">
-                      <textarea name="itemText" defaultValue={it.text} rows={2} className={cell} />
+                      <textarea name="itemText" defaultValue={it.text} rows={2} className={`${cell} field-sizing-content`} />
                     </td>
                     <td className="py-1 pr-2">
                       <select name="itemRole" defaultValue={roleValue} className={cell}>
@@ -198,7 +198,7 @@ export function DraftEditor({
         <h2 className="mb-2 text-sm font-semibold">Publicar la versión {version}</h2>
         <label className="block text-xs text-[#5d6b77]">
           Qué cambió y por qué {version > 1 && "(obligatorio para publicar)"}
-          <textarea name="changelog" defaultValue={changelog} rows={2} className={`mt-1 ${cell}`} />
+          <textarea name="changelog" defaultValue={changelog} rows={2} className={`mt-1 ${cell} field-sizing-content`} />
         </label>
         <label className="mt-2 flex items-center gap-1.5 text-xs text-[#5d6b77]">
           <input type="checkbox" name="securityChange" value="1" defaultChecked={securityChange} />
