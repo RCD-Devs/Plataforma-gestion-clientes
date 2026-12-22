@@ -5,6 +5,11 @@
 // Vercel corta las peticiones sobre 4,5 MB antes de llegar a la app: subir
 // este tope exige también subir bodySizeLimit (next.config.ts) y dejar de
 // pasar los archivos por la función.
+// Opción "Archivadas" del filtro de Estado (?estado=archivadas). No es un
+// estado real sino archivedAt; en minúsculas para no chocar nunca con un
+// código de Status (siempre MAYÚSCULAS, ver createStatus).
+export const ARCHIVED_FILTER = "archivadas";
+
 export const MAX_FILE_SIZE_MB = 4;
 export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 

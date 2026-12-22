@@ -3,8 +3,16 @@ import { prisma } from "@/lib/db";
 import { workClientsWhere, type AuthzUser } from "@/lib/authz";
 import { getStatuses, hideOldFinalWhere } from "@/lib/statuses";
 import { slugify } from "@/lib/slug";
+import { ARCHIVED_FILTER } from "@/lib/constants";
+import { hasAccess, requestScopeWhere } from "@/lib/permissions";
 
 type SP = Record<string, string | undefined>;
+
+// Ver lo archivado va con el permiso de desarchivar: sin él, la opción
+// "Archivadas" no aparece y ?estado=archivadas se ignora.
+export const canSeeArchived = (user: AuthzUser) => hasAccess(user.capabilities, "requests.unarchive");
+export const isArchivedFilter = (sp: SP, user: AuthzUser) =>
+  (sp.estado === ARCHIVED_FILTER || sp.archivadas === "1") && canSeeArchived(user);
 type Slugged = { id: string; slug: string | null };
 
 // Valores legibles en la URL (?cliente=clinica-los-coihues) en vez del cuid.
@@ -27,13 +35,20 @@ async function idsByName(model: "user" | "team", v: string): Promise<string[]> {
 // Los filtros de <Filters> (?cliente=, ?proyecto=, ?q=…) traducidos a un
 // where de Request. Compartido por Solicitudes, Tablero y Mi espacio para
 // que un link tipo /tablero?cliente=X filtre igual en las tres.
-export async function requestFilterWhere(sp: SP): Promise<Prisma.RequestWhereInput> {
+export async function requestFilterWhere(sp: SP, user: AuthzUser): Promise<Prisma.RequestWhereInput> {
   const where: Prisma.RequestWhereInput = {};
-  where.archivedAt = sp.archivadas === "1" ? { not: null } : null;
+  // Lo archivado solo aparece eligiendo "Archivadas" en Estado
+  // (?archivadas=1 queda por los links viejos), y dentro del alcance del
+  // permiso (con "Solo sus clientes", solo lo de sus clientes).
+  const archived = isArchivedFilter(sp, user);
+  where.archivedAt = archived ? { not: null } : null;
+  if (archived) where.AND = [requestScopeWhere(user.capabilities, "requests.unarchive", user.id)];
   // Buscar muestra todo: ocultar ahí sería confuso. Filtrar por estado NO:
   // con el histórico de JIRA, "Finalizada" traería ~1700 filas de una vez;
   // las antiguas quedan tras el check "Ver finalizadas hace más de 30 días".
-  if (sp.antiguas !== "1" && !sp.q) Object.assign(where, await hideOldFinalWhere());
+  // Archivadas tampoco: casi todo lo archivado se finalizó hace meses y el
+  // corte lo escondería entero.
+  if (!archived && sp.antiguas !== "1" && !sp.q) Object.assign(where, await hideOldFinalWhere());
   if (sp.cliente) where.client = { OR: [{ slug: sp.cliente }, { id: sp.cliente }] };
   if (sp.proyecto) {
     const [c, p = c] = sp.proyecto.split("--");
@@ -43,7 +58,7 @@ export async function requestFilterWhere(sp: SP): Promise<Prisma.RequestWhereInp
   }
   if (sp.responsable) where.assigneeId = { in: await idsByName("user", sp.responsable) };
   if (sp.equipo) where.teamId = { in: await idsByName("team", sp.equipo) };
-  if (sp.estado) where.status = sp.estado;
+  if (sp.estado && sp.estado !== ARCHIVED_FILTER) where.status = sp.estado;
   if (sp.prioridad) where.priority = sp.prioridad;
   if (sp.rol) where.assignee = { role: sp.rol };
   // Rec. #79/#80 — insensible a mayúsculas (mode: "insensitive", Postgres

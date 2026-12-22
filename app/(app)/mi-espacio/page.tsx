@@ -2,9 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
-import { requestFilterWhere, filterOptions } from "@/lib/requestFilters";
+import { requestFilterWhere, filterOptions, isArchivedFilter, canSeeArchived } from "@/lib/requestFilters";
 import { Filters } from "@/components/Filters";
 import { StatusSelect } from "@/components/controls";
+import { StatusBadge } from "@/components/StatusBadge";
 import { PriorityTag, ClientTag } from "@/components/ui";
 import { HandoffPanel } from "@/components/Handoff";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -33,11 +34,13 @@ export default async function MiEspacioPage({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  // Responsable/equipo/rol no aplican (son siempre mis tareas); archivadas
-  // tampoco: esta vista es de trabajo vivo.
+  // Responsable/equipo/rol no aplican (son siempre mis tareas). Las
+  // archivadas solo aparecen eligiendo "Archivadas" en Estado, y en modo
+  // lectura: son histórico (requestLocked rechaza cambios).
   const { vista, ...sp } = await searchParams;
-  for (const k of ["responsable", "equipo", "rol", "archivadas"]) delete sp[k];
+  for (const k of ["responsable", "equipo", "rol"]) delete sp[k];
   const asList = vista === "lista";
+  const archivedView = isArchivedFilter(sp, user);
   const filterQs = new URLSearchParams(sp as Record<string, string>).toString();
   const viewHref = (v?: string) => {
     const qs = [v && `vista=${v}`, filterQs].filter(Boolean).join("&");
@@ -55,7 +58,7 @@ export default async function MiEspacioPage({
       where: {
         AND: [
           { OR: [{ assigneeId: user.id }, { collaborators: { some: { userId: user.id } } }] },
-          await requestFilterWhere(sp),
+          await requestFilterWhere(sp, user),
         ],
       },
       include: {
@@ -113,6 +116,7 @@ export default async function MiEspacioPage({
   );
 
   const reminders = tasks
+    .filter((t) => !t.archivedAt)
     .map((t) => ({ t, due: dueInfo(t.dueDate, finalCodes.has(t.status)) }))
     .filter((x) => x.due)
     .sort((a, b) => (a.t.dueDate!.getTime() ?? 0) - (b.t.dueDate!.getTime() ?? 0));
@@ -125,7 +129,7 @@ export default async function MiEspacioPage({
         <div>
           <h1 className="font-brand text-base font-semibold">Mi espacio</h1>
           <p className="text-xs text-[#5d6b77]">
-            {user.name} · {open} tareas abiertas
+            {user.name} · {archivedView ? `${tasks.length} tareas archivadas` : `${open} tareas abiertas`}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -187,7 +191,10 @@ export default async function MiEspacioPage({
         </div>
         </div>
         <div className="w-full">
-          <Filters {...opts} hide={["responsable", "equipo", "rol", "archivadas"]} />
+          <Filters
+            {...opts}
+            hide={["responsable", "equipo", "rol", ...(canSeeArchived(user) ? [] : ["archivadas"])]}
+          />
         </div>
       </header>
 
@@ -262,18 +269,29 @@ export default async function MiEspacioPage({
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <StatusSelect requestId={t.id} value={t.status} statuses={statuses} />
+                          {t.archivedAt ? (
+                            <div className="space-y-1">
+                              <StatusBadge status={t.status} />
+                              <ArchivedTag at={t.archivedAt} />
+                            </div>
+                          ) : (
+                            <StatusSelect requestId={t.id} value={t.status} statuses={statuses} />
+                          )}
                         </td>
                         <td className="px-4 py-3">
-                          <HandoffPanel
-                            requestId={t.id}
-                            teammates={teammates.map((m) => ({
-                              id: m.id,
-                              name: m.name,
-                              role: m.role,
-                            }))}
-                            statuses={statuses}
-                          />
+                          {t.archivedAt ? (
+                            <span className="text-xs text-[#7f7f7f]">Solo lectura</span>
+                          ) : (
+                            <HandoffPanel
+                              requestId={t.id}
+                              teammates={teammates.map((m) => ({
+                                id: m.id,
+                                name: m.name,
+                                role: m.role,
+                              }))}
+                              statuses={statuses}
+                            />
+                          )}
                         </td>
                       </tr>
                     );
@@ -307,8 +325,9 @@ export default async function MiEspacioPage({
                 id: t.id,
                 status: t.status,
                 // Son mis tareas (asignado/colaborador): canActOnRequest da
-                // true; changeStatus igual revalida en el servidor.
-                canDrag: true,
+                // true; changeStatus igual revalida en el servidor. Las
+                // archivadas no se mueven (histórico de solo lectura).
+                canDrag: !t.archivedAt,
                 node: (
                 <div
                   className="relative rounded-xl border border-[#e4e8ec] bg-white p-3 transition hover:border-[#0bdbcf] hover:shadow-sm"
@@ -360,22 +379,28 @@ export default async function MiEspacioPage({
                       ⏰ {due.text}
                     </div>
                   )}
-                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#f1f3f4] pt-2">
-                    {/* relative sin z-index: sobre el enlace, y el popover de
-                        Enviar sigue tapando las tarjetas de abajo. */}
-                    <div className="relative">
-                      <StatusSelect requestId={t.id} value={t.status} statuses={statuses} />
+                  {t.archivedAt ? (
+                    <div className="mt-2 border-t border-[#f1f3f4] pt-2">
+                      <ArchivedTag at={t.archivedAt} />
                     </div>
-                    <HandoffPanel
-                      requestId={t.id}
-                      teammates={teammates.map((m) => ({
-                        id: m.id,
-                        name: m.name,
-                        role: m.role,
-                      }))}
-                      statuses={statuses}
-                    />
-                  </div>
+                  ) : (
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#f1f3f4] pt-2">
+                      {/* relative sin z-index: sobre el enlace, y el popover de
+                          Enviar sigue tapando las tarjetas de abajo. */}
+                      <div className="relative">
+                        <StatusSelect requestId={t.id} value={t.status} statuses={statuses} />
+                      </div>
+                      <HandoffPanel
+                        requestId={t.id}
+                        teammates={teammates.map((m) => ({
+                          id: m.id,
+                          name: m.name,
+                          role: m.role,
+                        }))}
+                        statuses={statuses}
+                      />
+                    </div>
+                  )}
                 </div>
                 ),
               };
@@ -383,5 +408,14 @@ export default async function MiEspacioPage({
           />
         )}
     </div>
+  );
+}
+
+// Mismo distintivo que la ficha de la solicitud.
+function ArchivedTag({ at }: { at: Date }) {
+  return (
+    <span className="inline-block rounded bg-[#f3f4f6] px-1.5 py-0.5 text-[10px] font-medium text-[#6b7280]">
+      Archivada · {shortDate(at)}
+    </span>
   );
 }
