@@ -98,9 +98,9 @@ export default async function ClientesPage() {
                         pctRemaining < 10 ? "#d21f3c" : pctRemaining < 30 ? "#c97416" : "#0e9f6e"
                       }
                     />
-                    {ledger.extraHours > 0 && (
+                    {ledger.currentExtra > 0 && (
                       <div className="mt-1 text-xs font-semibold text-[#d21f3c]">
-                        +{hoursLabel(ledger.extraHours)} extra
+                        +{hoursLabel(ledger.currentExtra)} extra este ciclo
                       </div>
                     )}
                   </div>

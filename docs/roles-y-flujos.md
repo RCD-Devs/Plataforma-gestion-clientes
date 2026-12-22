@@ -48,9 +48,13 @@ solicitud "cierra" para efectos de SLA y reportes.
 
 Cada `Client` tiene `contractedHours` que se renueva cada `cycleMonths`
 meses desde `cycleStartDate`. No hay cron ni filas que materializar — se
-calcula al vuelo (`lib/sla.ts`) cada vez que se pide. Las horas no usadas se
-arrastran pero vencen a los 3 meses calendario. Si un cliente se pasa, no se
-bloquea nada — queda marcado como "horas extra" solo para reporte.
+calcula al vuelo (`lib/hoursLedger.ts`) cada vez que se pide. Las horas no
+usadas se arrastran durante `carryoverMonths` meses. Si un cliente se pasa, no
+se bloquea nada — el exceso queda como "horas extra" **del ciclo** en que se
+trabajó: las pantallas muestran solo las del ciclo vigente y la ficha del
+cliente guarda el historial por ciclo. Lo registrado antes del inicio del
+contrato no cuenta, y un ajuste manual positivo cubre el exceso de su mismo
+ciclo.
 
 ## Notificaciones y alertas (sin cron, sin infraestructura extra)
 

@@ -40,8 +40,99 @@ describe("arrastre de horas sobrantes", () => {
       timeEntries: [{ hours: 100, date: d("2026-06-10") }, { hours: 300, date: d("2026-07-10") }],
       asOf,
     });
-    expect(l.extraHours).toBe(0);
+    expect(l.currentExtra).toBe(0);
     expect(l.available).toBeCloseTo(160); // 180 de junio - 20 de exceso de julio
+  });
+});
+
+describe("horas extra por ciclo", () => {
+  const extraOf = (cycles: { start: Date; extra: number }[], month: number) =>
+    cycles.find((c) => c.start.getMonth() === month)!.extra;
+
+  it("el exceso de un ciclo anterior queda en su historial, no en el vigente", () => {
+    const asOf = d("2026-08-20");
+    const l = computeLedger({
+      grants: cycleGrants(client(0), asOf),
+      adjustments: [],
+      timeEntries: [{ hours: 300, date: d("2026-06-10") }, { hours: 10, date: d("2026-08-05") }],
+      asOf,
+    });
+    expect(extraOf(l.cycles, 5)).toBeCloseTo(20);
+    expect(l.currentExtra).toBe(0);
+  });
+
+  it("el exceso del ciclo vigente es el que se informa como actual", () => {
+    const asOf = d("2026-07-20");
+    const l = computeLedger({
+      grants: cycleGrants(client(0), asOf),
+      adjustments: [],
+      timeEntries: [{ hours: 290, date: d("2026-07-05") }],
+      asOf,
+    });
+    expect(l.currentExtra).toBeCloseTo(10);
+  });
+
+  it("lo registrado antes del inicio del contrato no es extra ni consume bolsa", () => {
+    const asOf = d("2026-06-20");
+    const l = computeLedger({
+      grants: cycleGrants(client(0), asOf),
+      adjustments: [],
+      timeEntries: [{ hours: 500, date: d("2026-05-10") }, { hours: 30, date: d("2026-06-10") }],
+      asOf,
+    });
+    expect(l.currentExtra).toBe(0);
+    expect(l.cycles.every((c) => c.extra === 0)).toBe(true);
+    expect(l.available).toBeCloseTo(250);
+  });
+
+  it("un ajuste positivo cargado después regulariza el exceso de su mismo ciclo", () => {
+    const asOf = d("2026-07-25");
+    const l = computeLedger({
+      grants: cycleGrants(client(0), asOf),
+      adjustments: [{ hours: 15, createdAt: d("2026-07-20") }],
+      timeEntries: [{ hours: 290, date: d("2026-07-05") }],
+      asOf,
+    });
+    expect(l.currentExtra).toBe(0);
+    expect(l.available).toBeCloseTo(5);
+  });
+
+  it("un ajuste positivo no reescribe el exceso de un ciclo anterior", () => {
+    const asOf = d("2026-07-25");
+    const l = computeLedger({
+      grants: cycleGrants(client(0), asOf),
+      adjustments: [{ hours: 15, createdAt: d("2026-07-20") }],
+      timeEntries: [{ hours: 290, date: d("2026-06-10") }],
+      asOf,
+    });
+    expect(extraOf(l.cycles, 5)).toBeCloseTo(10);
+    expect(l.available).toBeCloseTo(280 + 15);
+  });
+
+  it("los ajustes manuales se usan después del arrastre que vence", () => {
+    const asOf = d("2026-08-05");
+    const l = computeLedger({
+      grants: cycleGrants(client(1), asOf),
+      adjustments: [{ hours: 10, createdAt: d("2026-05-15") }],
+      timeEntries: [{ hours: 270, date: d("2026-06-10") }, { hours: 285, date: d("2026-07-10") }],
+      asOf,
+    });
+    // El exceso de julio (5h) sale del sobrante de junio, que vence el 1/8;
+    // el ajuste queda entero. Hoy: agosto (280) + ajuste (10).
+    expect(l.available).toBeCloseTo(280 + 10);
+    expect(l.currentExtra).toBe(0);
+  });
+
+  it("cliente sin bolsa no tiene horas extra", () => {
+    const asOf = d("2026-07-25");
+    const l = computeLedger({
+      grants: cycleGrants({ ...client(0), contractedHours: 0 }, asOf),
+      adjustments: [],
+      timeEntries: [{ hours: 40, date: d("2026-07-10") }],
+      asOf,
+    });
+    expect(l.currentExtra).toBe(0);
+    expect(l.cycles).toHaveLength(0);
   });
 });
 

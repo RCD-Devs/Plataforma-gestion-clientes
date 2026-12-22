@@ -162,8 +162,8 @@ export async function PortalDashboard({ client }: { client: Client }) {
               <Mini label="Saldo disponible" value={hoursLabel(ledger.available)} hint="incluye arrastre" />
               <Mini
                 label="Horas extra"
-                value={ledger.extraHours > 0 ? `+${hoursLabel(ledger.extraHours)}` : "—"}
-                hint="sobre la bolsa"
+                value={ledger.currentExtra > 0 ? `+${hoursLabel(ledger.currentExtra)}` : "—"}
+                hint="en este ciclo"
               />
               <Mini
                 label="Próximo vencimiento"

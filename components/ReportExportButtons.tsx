@@ -113,7 +113,7 @@ export function ReportExportButtons({
       `SLA promedio: ${kpis.slaPromedio} d · SLA mediana: ${kpis.slaMediana} d (${kpis.conSla} con SLA)`,
       `Tasa óptima (0-4d): ${kpis.tasaOptima}% (${kpis.optimas} de ${kpis.conSla})`,
       `Horas invertidas: ${kpis.horasTotales.toFixed(1)}h${kpis.horasContratadas > 0 ? ` de ${kpis.horasContratadas.toFixed(1)}h por ciclo` : ""}`,
-      `Saldo disponible hoy: ${kpis.saldoDisponible.toFixed(1)}h${kpis.horasExtra > 0 ? ` (+${kpis.horasExtra.toFixed(1)}h extra)` : ""}`,
+      `Saldo disponible hoy: ${kpis.saldoDisponible.toFixed(1)}h${kpis.horasExtra > 0 ? ` (+${kpis.horasExtra.toFixed(1)}h extra en el ciclo actual)` : ""}`,
     ];
     doc.setFontSize(10);
     for (const line of kpiLines) {

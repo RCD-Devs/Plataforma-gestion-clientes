@@ -138,7 +138,7 @@ export default async function ClientReportPage({
             conSla: slaList.length,
             horasTotales,
             saldoDisponible: ledger.available,
-            horasExtra: ledger.extraHours,
+            horasExtra: ledger.currentExtra,
             horasContratadas: client.contractedHours,
           }}
           evolucion={{ labels: evolLabels, volumen: evolVolumen, promedio: evolPromedio, mediana: evolMediana }}
@@ -225,7 +225,7 @@ export default async function ClientReportPage({
           <StatCard
             label="Saldo disponible hoy"
             value={hoursLabel(ledger.available)}
-            hint={ledger.extraHours > 0 ? `+${hoursLabel(ledger.extraHours)} extra` : client.carryoverMonths > 0 ? `con arrastre de ${client.carryoverMonths} ${client.carryoverMonths === 1 ? "mes" : "meses"}` : "sin arrastre"}
+            hint={ledger.currentExtra > 0 ? `+${hoursLabel(ledger.currentExtra)} extra este ciclo` : client.carryoverMonths > 0 ? `con arrastre de ${client.carryoverMonths} ${client.carryoverMonths === 1 ? "mes" : "meses"}` : "sin arrastre"}
           />
         </div>
 
