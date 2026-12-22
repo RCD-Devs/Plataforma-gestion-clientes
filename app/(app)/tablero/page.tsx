@@ -7,6 +7,7 @@ import { requestFilterWhere, filterOptions } from "@/lib/requestFilters";
 import { Filters } from "@/components/Filters";
 import { Board, type BoardCard } from "@/components/Board";
 import { avatarSrc } from "@/components/ui";
+import { ARCHIVED_FILTER } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +18,14 @@ export default async function TableroPage({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  // Sin ?archivadas: el tablero es para trabajo vivo.
-  const sp = { ...(await searchParams), archivadas: undefined };
+  // Sin archivadas: el tablero es para trabajo vivo.
+  const raw = await searchParams;
+  const sp = { ...raw, archivadas: undefined, estado: raw.estado === ARCHIVED_FILTER ? undefined : raw.estado };
 
   const [requests, opts] = await Promise.all([
     prisma.request.findMany({
       // parentId null: las subtareas se ven dentro de su tarea, no como tarjetas.
-      where: { AND: [{ parentId: null }, requestVisibilityWhere(user), await requestFilterWhere(sp)] },
+      where: { AND: [{ parentId: null }, requestVisibilityWhere(user), await requestFilterWhere(sp, user)] },
       include: {
         client: true,
         assignee: true,

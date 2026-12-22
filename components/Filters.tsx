@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PRIORITIES, ROLES } from "@/lib/constants";
+import { ARCHIVED_FILTER, PRIORITIES, ROLES } from "@/lib/constants";
 import type { StatusInfo } from "@/lib/statuses";
 
 type Opt = { id: string; name: string };
@@ -51,6 +51,10 @@ export function Filters({
   const vista = sp.get("vista");
   const hasFilters = [...sp.keys()].some((k) => k !== "vista");
   const show = (k: string) => !hide.includes(k);
+  // Sin la opción Archivadas (no aplica a la vista o no hay permiso), el
+  // servidor ignora ?estado=archivadas: el select muestra "Estado".
+  const rawEstado = sp.get("estado") ?? (sp.get("archivadas") === "1" ? ARCHIVED_FILTER : "");
+  const estado = rawEstado === ARCHIVED_FILTER && !show("archivadas") ? "" : rawEstado;
 
   return (
     <div className={`flex flex-wrap items-center gap-2 ${pending ? "opacity-60" : ""}`} aria-busy={pending}>
@@ -141,8 +145,9 @@ export function Filters({
       )}
       <select
         className={cls}
-        value={sp.get("estado") ?? ""}
-        onChange={(e) => setParam("estado", e.target.value)}
+        value={estado}
+        // ?archivadas=1 (links viejos) se reemplaza por la opción del select.
+        onChange={(e) => setParam("estado", e.target.value, (params) => params.delete("archivadas"))}
       >
         <option value="">Estado</option>
         {statuses.map((s) => (
@@ -150,6 +155,11 @@ export function Filters({
             {s.label}
           </option>
         ))}
+        {show("archivadas") && (
+          <optgroup label="Histórico">
+            <option value={ARCHIVED_FILTER}>Archivadas</option>
+          </optgroup>
+        )}
       </select>
       <select
         className={cls}
@@ -181,26 +191,18 @@ export function Filters({
           onChange={(e) => setParam("hasta", e.target.value)}
         />
       </label>
-      {show("archivadas") && (
+      {/* Con Archivadas el corte de 30 días no aplica (ver requestFilterWhere). */}
+      {estado !== ARCHIVED_FILTER && (
         <label className="flex items-center gap-1 text-xs text-[#6b7280]">
           <input
             type="checkbox"
-            checked={sp.get("archivadas") === "1"}
-            onChange={(e) => setParam("archivadas", e.target.checked ? "1" : "")}
+            checked={sp.get("antiguas") === "1"}
+            onChange={(e) => setParam("antiguas", e.target.checked ? "1" : "")}
             className="h-3.5 w-3.5 accent-[#0bdbcf]"
           />
-          Ver archivadas
+          Ver finalizadas hace más de 30 días
         </label>
       )}
-      <label className="flex items-center gap-1 text-xs text-[#6b7280]">
-        <input
-          type="checkbox"
-          checked={sp.get("antiguas") === "1"}
-          onChange={(e) => setParam("antiguas", e.target.checked ? "1" : "")}
-          className="h-3.5 w-3.5 accent-[#0bdbcf]"
-        />
-        Ver finalizadas hace más de 30 días
-      </label>
       {hasFilters && (
         <button
           className={`${cls} text-[#e2532a]`}

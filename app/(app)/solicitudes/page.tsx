@@ -9,7 +9,7 @@ import { avatarSrc, Avatar, PriorityTag, ClientTag } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursLabel, relative } from "@/lib/format";
 import { getUnreadRequestIds } from "@/lib/commentReads";
-import { requestFilterWhere, filterOptions } from "@/lib/requestFilters";
+import { requestFilterWhere, filterOptions, canSeeArchived } from "@/lib/requestFilters";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export default async function SolicitudesPage({
   const sp = await searchParams;
 
   const where: Prisma.RequestWhereInput = {
-    AND: [requestVisibilityWhere(user), await requestFilterWhere(sp)],
+    AND: [requestVisibilityWhere(user), await requestFilterWhere(sp, user)],
   };
 
   const [requests, { clients, users, teams, projects, statuses }] = await Promise.all([
@@ -65,7 +65,14 @@ export default async function SolicitudesPage({
             + Nueva solicitud
           </Link>
         </div>
-        <Filters clients={clients} users={users} teams={teams} projects={projects} statuses={statuses} />
+        <Filters
+          clients={clients}
+          users={users}
+          teams={teams}
+          projects={projects}
+          statuses={statuses}
+          hide={canSeeArchived(user) ? [] : ["archivadas"]}
+        />
       </header>
 
       <div className="relative flex-1 overflow-y-auto p-6">
