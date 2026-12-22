@@ -164,8 +164,8 @@ export default async function ClienteFichaPage({ params }: { params: Promise<{ i
                     <Line label="Ajustes manuales" value={hoursLabel(ledger.available - current.remaining - carried)} />
                   )}
                   <Line
-                    label="Horas extra sin cubrir"
-                    value={ledger.extraHours > 0 ? <span className="text-[#d21f3c]">+{hoursLabel(ledger.extraHours)}</span> : "—"}
+                    label="Horas extra del ciclo"
+                    value={ledger.currentExtra > 0 ? <span className="text-[#d21f3c]">+{hoursLabel(ledger.currentExtra)}</span> : "—"}
                   />
                 </dl>
               </div>
@@ -180,12 +180,13 @@ export default async function ClienteFichaPage({ params }: { params: Promise<{ i
         {hasBag && history.length > 0 && (
           <Card title="Historial de consumo" hint={`Últimos ${history.length} ciclos`}>
             <div className="-mx-4 overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-[#6b7280]">
                     <th className="px-4 pb-2 font-medium">Ciclo</th>
                     <th className="px-4 pb-2 font-medium">Consumo</th>
                     <th className="px-4 pb-2 text-right font-medium">Sobrante</th>
+                    <th className="px-4 pb-2 text-right font-medium">Extra</th>
                     <th className="px-4 pb-2 text-right font-medium">Estado</th>
                   </tr>
                 </thead>
@@ -210,6 +211,9 @@ export default async function ClienteFichaPage({ params }: { params: Promise<{ i
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                           {c.remaining > 0.05 ? hoursLabel(c.remaining) : "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                          {c.extra > 0.05 ? <span className="font-medium text-[#d21f3c]">+{hoursLabel(c.extra)}</span> : "—"}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
                           <CycleStatus cycle={c} isCurrent={i === 0} />

@@ -58,7 +58,7 @@ export default async function BolsaPage() {
                 <th className="px-4 py-2.5 font-medium">Por ciclo</th>
                 <th className="px-4 py-2.5 font-medium">Este mes</th>
                 <th className="px-4 py-2.5 font-medium">Disponible</th>
-                <th className="px-4 py-2.5 font-medium">Extra</th>
+                <th className="px-4 py-2.5 font-medium">Extra del ciclo</th>
                 <th className="w-40 px-4 py-2.5 font-medium">Uso</th>
               </tr>
             </thead>
@@ -84,8 +84,8 @@ export default async function BolsaPage() {
                       {c.contractedHours > 0 ? hoursLabel(ledger.available) : "—"}
                     </td>
                     <td className="px-4 py-3">
-                      {ledger.extraHours > 0 ? (
-                        <span style={{ color: "#d21f3c" }}>+{hoursLabel(ledger.extraHours)}</span>
+                      {ledger.currentExtra > 0 ? (
+                        <span style={{ color: "#d21f3c" }}>+{hoursLabel(ledger.currentExtra)}</span>
                       ) : (
                         "—"
                       )}

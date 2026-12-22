@@ -68,12 +68,12 @@ export default async function EditarClientePage({
             <div className="text-lg font-semibold">{hoursLabel(ledger.available)}</div>
           </div>
           <div>
-            <div className="text-xs text-[#6b7280]">Horas extra (sin cubrir por la bolsa)</div>
+            <div className="text-xs text-[#6b7280]">Horas extra del ciclo actual</div>
             <div
               className="text-lg font-semibold"
-              style={{ color: ledger.extraHours > 0 ? "#d21f3c" : undefined }}
+              style={{ color: ledger.currentExtra > 0 ? "#d21f3c" : undefined }}
             >
-              {ledger.extraHours > 0 ? `+${hoursLabel(ledger.extraHours)}` : "—"}
+              {ledger.currentExtra > 0 ? `+${hoursLabel(ledger.currentExtra)}` : "—"}
             </div>
           </div>
           {ledger.nextRenewalAt && (

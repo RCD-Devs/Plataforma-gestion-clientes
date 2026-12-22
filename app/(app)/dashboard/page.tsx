@@ -137,7 +137,7 @@ export default async function DashboardPage() {
       };
     })
     .sort((a, b) => a.pct - b.pct); // los más críticos primero
-  const lowBalance = balances.filter((b) => b.pct < 10 || b.ledger.extraHours > 0).length;
+  const lowBalance = balances.filter((b) => b.pct < 10 || b.ledger.currentExtra > 0).length;
 
   const doughnut = (rows: [string, number][]) =>
     rows.length === 0 ? (
@@ -253,9 +253,9 @@ export default async function DashboardPage() {
                     <span>{c.name}</span>
                     <span className="text-[#6b7280]">
                       {hoursLabel(ledger.available)} / {hoursLabel(c.contractedHours)}
-                      {ledger.extraHours > 0 && (
-                        <span className="ml-1 font-semibold text-[#d21f3c]">
-                          +{hoursLabel(ledger.extraHours)}
+                      {ledger.currentExtra > 0 && (
+                        <span className="ml-1 font-semibold text-[#d21f3c]" title="Horas extra del ciclo actual">
+                          +{hoursLabel(ledger.currentExtra)}
                         </span>
                       )}
                     </span>

@@ -82,8 +82,8 @@ export async function GET(
     resumen.addRow(["Horas contratadas por ciclo", client.contractedHours]);
   }
   resumen.addRow(["Saldo disponible hoy", round1(ledger.available)]);
-  if (ledger.extraHours > 0) {
-    resumen.addRow(["Horas extra", round1(ledger.extraHours)]);
+  if (ledger.currentExtra > 0) {
+    resumen.addRow(["Horas extra del ciclo actual", round1(ledger.currentExtra)]);
   }
   resumen.getRow(1).font = { bold: true, size: 13 };
 

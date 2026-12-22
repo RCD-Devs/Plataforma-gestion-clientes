@@ -15,6 +15,12 @@ import { prisma } from "./db";
 // carryoverMonths meses siguientes. Por eso cada hora se descuenta
 // primero de la bolsa de SU ciclo y solo el exceso toma del arrastre
 // (el más antiguo primero) — si no, el arrastre pasaría la bolsa entera.
+//
+// Horas extra: se miden POR CICLO. Son las horas de un ciclo que no
+// alcanzó a cubrir ni su bolsa, ni el arrastre, ni un ajuste manual. Las
+// pantallas muestran solo las del ciclo vigente (currentExtra); las de
+// ciclos anteriores quedan en el historial (cycles[].extra). Lo registrado
+// antes del inicio del contrato no consume bolsa ni cuenta como extra.
 
 const EPS = 1e-6;
 
@@ -71,16 +77,19 @@ export type CycleSummary = {
   granted: number;
   logged: number; // horas registradas dentro del período (lo que "se consumió" ese mes)
   remaining: number; // lo que queda hoy de la bolsa de ese ciclo
+  extra: number; // horas del ciclo que nada alcanzó a cubrir
   expiresAt: Date;
   expired: boolean;
 };
 
 export type LedgerResult = {
   available: number;
-  extraHours: number;
+  currentExtra: number; // horas extra del ciclo vigente (0 si no hay bolsa)
   expiring: { hours: number; expiresAt: Date }[];
   cycles: CycleSummary[]; // del más antiguo al vigente
 };
+
+const expiryTime = (g: Grant) => g.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
 
 export function computeLedger(opts: {
   grants: Grant[];
@@ -99,30 +108,54 @@ export function computeLedger(opts: {
     (a, b) => a.grantedAt.getTime() - b.grantedAt.getTime(),
   );
   const remaining = grants.map((g) => g.hours);
+  const extra = grants.map(() => 0);
 
+  // Índice del ciclo automático que contiene la fecha (-1 si ninguno).
+  const cycleOf = (date: Date) =>
+    grants.findIndex((g) => g.periodEnd && g.grantedAt <= date && date < g.periodEnd);
+
+  // Un ajuste manual positivo sirve desde el inicio del ciclo en que se
+  // cargó: así regulariza un exceso de ese ciclo aunque las horas se hayan
+  // registrado antes que el ajuste.
+  const usableFrom = grants.map((g) => {
+    if (g.periodEnd) return g.grantedAt;
+    const own = cycleOf(g.grantedAt);
+    return own < 0 ? g.grantedAt : grants[own].grantedAt;
+  });
+
+  // Fuera del ciclo propio se gasta primero lo que vence antes; los ajustes
+  // manuales (no vencen) quedan al final para no perder arrastre.
+  const fallback = [...grants.keys()].sort(
+    (a, b) =>
+      expiryTime(grants[a]) - expiryTime(grants[b]) || usableFrom[a].getTime() - usableFrom[b].getTime(),
+  );
+
+  // Lo registrado antes del primer ciclo es previo al contrato: ni consume
+  // bolsa ni cuenta como extra.
+  const contractStart = grants.find((g) => g.periodEnd)?.grantedAt ?? null;
   const deductions = opts.adjustments
     .filter((a) => a.hours < 0)
     .map((a) => ({ hours: -a.hours, date: a.createdAt }));
-  const entries = [...opts.timeEntries, ...deductions].sort((a, b) => a.date.getTime() - b.date.getTime());
-  let extraHours = 0;
+  const entries = [...opts.timeEntries, ...deductions]
+    .filter((e) => !contractStart || e.date >= contractStart)
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   for (const entry of entries) {
     let need = entry.hours;
-    const own = grants.findIndex(
-      (g) => g.periodEnd && g.grantedAt <= entry.date && entry.date < g.periodEnd,
-    );
-    const order = own < 0 ? grants.keys() : [own, ...[...grants.keys()].filter((i) => i !== own)];
+    const own = cycleOf(entry.date);
+    const order = own < 0 ? fallback : [own, ...fallback.filter((i) => i !== own)];
     for (const i of order) {
       if (need <= EPS) break;
       if (remaining[i] <= EPS) continue;
       const g = grants[i];
-      if (g.grantedAt > entry.date) continue;
+      if (usableFrom[i] > entry.date) continue;
       if (g.expiresAt && g.expiresAt < entry.date) continue;
       const take = Math.min(need, remaining[i]);
       remaining[i] -= take;
       need -= take;
     }
-    if (need > EPS) extraHours += need;
+    // Sin ciclo propio (cliente sin bolsa) no hay contra qué medir el exceso.
+    if (need > EPS && own >= 0) extra[own] += need;
   }
 
   let available = 0;
@@ -147,12 +180,14 @@ export function computeLedger(opts: {
       granted: g.hours,
       logged,
       remaining: Math.max(0, remaining[i]),
+      extra: extra[i],
       expiresAt: g.expiresAt,
       expired: g.expiresAt < opts.asOf,
     });
   });
 
-  return { available, extraHours, expiring, cycles };
+  const current = cycles.find((c) => c.start <= opts.asOf && opts.asOf < c.end);
+  return { available, currentExtra: current?.extra ?? 0, expiring, cycles };
 }
 
 function groupBy<T, K extends string>(items: T[], key: (item: T) => K): Record<K, T[]> {
