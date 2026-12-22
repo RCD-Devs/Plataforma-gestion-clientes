@@ -5,6 +5,9 @@ const DAY = 86400000;
 // Día de calendario (no diferencias de ms): el cambio de hora hace días de 23/25 h.
 const dayNum = (x: Date) => Math.round(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / DAY);
 
+// Días de calendario que faltan para una fecha; negativo si ya pasó.
+export const daysUntil = (date: Date, now: Date = new Date()) => dayNum(date) - dayNum(now);
+
 // Una etapa debe tener inicio <= término y, si el proyecto tiene marco de
 // fechas, quedar completamente dentro de él.
 export function stageDateIssue(

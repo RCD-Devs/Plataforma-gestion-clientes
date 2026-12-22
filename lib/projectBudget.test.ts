@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { budgetStatus, stageDateIssue } from "./projectBudget";
+import { budgetStatus, daysUntil, stageDateIssue } from "./projectBudget";
 
 const d = (s: string) => new Date(`${s}T00:00:00`);
 
@@ -51,5 +51,14 @@ describe("stageDateIssue", () => {
   });
   it("sin marco de proyecto no restringe", () => {
     expect(stageDateIssue({ startDate: d("2027-01-01"), endDate: d("2027-02-01") }, { startDate: null, endDate: null })).toBeNull();
+  });
+});
+
+describe("daysUntil", () => {
+  it("cuenta días de calendario, sin importar la hora", () => {
+    const now = new Date("2026-12-22T23:30:00");
+    expect(daysUntil(d("2026-12-22"), now)).toBe(0);
+    expect(daysUntil(d("2026-12-23"), now)).toBe(1);
+    expect(daysUntil(d("2026-12-16"), now)).toBe(-6);
   });
 });
