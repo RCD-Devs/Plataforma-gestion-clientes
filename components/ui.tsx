@@ -73,6 +73,22 @@ export function ClientTag({ name }: { name: string }) {
   );
 }
 
+// Iniciales del cliente sobre su color, hasta que la app guarde logos.
+// Decorativo: el nombre siempre va escrito al lado.
+export function ClientMark({ name, color, soft = false }: { name: string; color?: string | null; soft?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] text-sm font-semibold ${
+        soft ? "bg-[#e3f6f4] text-[#1d7068]" : "text-white"
+      }`}
+      style={soft ? undefined : { background: color || "#1d7068" }}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
 export function StatCard({
   label,
   value,

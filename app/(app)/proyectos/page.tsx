@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -5,24 +6,51 @@ import { projectHref } from "@/lib/projectInsights";
 import { getSessionUser } from "@/lib/session";
 import { hasAccess, clientScopeWhere } from "@/lib/permissions";
 import { getStatuses } from "@/lib/statuses";
-import { budgetStatus } from "@/lib/projectBudget";
-import { Bar } from "@/components/ui";
+import { budgetStatus, daysUntil } from "@/lib/projectBudget";
+import { ClientMark } from "@/components/ui";
 import { hoursLabel, shortDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-type Badge = { label: string; cls: string };
+const FINISHED_PREVIEW = 5;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const relativeDays = (n: number) =>
+  n === 0 ? "hoy" : n > 0 ? `en ${plural(n, "día", "días")}` : `hace ${plural(-n, "día", "días")}`;
+
+type State = "rojo" | "limite" | "curso" | "nuevo" | "finalizado";
+const RANK: Record<State, number> = { rojo: 0, limite: 1, curso: 2, nuevo: 3, finalizado: 4 };
+
+type ProjectCard = {
+  id: string;
+  name: string;
+  href: string;
+  client: { id: string; name: string; color: string | null };
+  state: State;
+  alert: string | null; // qué pasa, en palabras (solo rojo y límite)
+  done: number;
+  total: number;
+  consumed: number;
+  estimated: number | null;
+  overHours: boolean;
+  late: boolean;
+  endDate: Date | null;
+};
 
 export default async function ProyectosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q = "" } = await searchParams;
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q : "";
+  const byClientView = sp.vista === "cliente";
+  const showAllFinished = sp.finalizados === "todos";
   const user = await getSessionUser();
   if (!user) redirect("/login");
   if (!hasAccess(user.capabilities, "projects.view")) redirect("/mi-espacio");
   const canCreate = hasAccess(user.capabilities, "projects.manage");
+  const canPlan = hasAccess(user.capabilities, "projects.budget");
 
   const [projects, statuses] = await Promise.all([
     prisma.project.findMany({
@@ -32,7 +60,6 @@ export default async function ProyectosPage({
       },
       include: {
         client: { select: { id: true, name: true, slug: true, color: true } },
-        _count: { select: { stages: true } },
         requests: {
           where: { archivedAt: null, deletedAt: null },
           select: { status: true, timeEntries: { select: { hours: true } } },
@@ -45,12 +72,13 @@ export default async function ProyectosPage({
   const finalCodes = new Set(statuses.filter((s) => s.isFinal).map((s) => s.code));
 
   const term = q.trim().toLowerCase();
-  const cards = projects
+  const cards: ProjectCard[] = projects
     .filter((p) => !term || `${p.name} ${p.client.name}`.toLowerCase().includes(term))
     .map((p) => {
       const consumed = p.requests.reduce((a, r) => a + r.timeEntries.reduce((x, t) => x + t.hours, 0), 0);
+      const total = p.requests.length;
       const done = p.requests.filter((r) => finalCodes.has(r.status)).length;
-      const finished = p.requests.length > 0 && done === p.requests.length;
+      const finished = total > 0 && done === total;
       const b = budgetStatus({
         estimatedHours: p.estimatedHours,
         consumedHours: consumed,
@@ -58,158 +86,401 @@ export default async function ProyectosPage({
         endDate: p.endDate,
         done: finished,
       });
-      const badge: Badge = finished
-        ? { label: "Finalizado", cls: "bg-[#e3f6ee] text-[#0a7a52]" }
+      const state: State = finished
+        ? "finalizado"
         : b.redHours > 0 || b.lateDays > 0
-          ? { label: "En rojo", cls: "bg-[#fdeef0] text-[#a01830]" }
+          ? "rojo"
           : b.hasHours && b.pctUsed >= 80
-            ? { label: "Al límite", cls: "bg-[#fdf1e3] text-[#9a5a25]" }
-            : p.requests.length === 0 && !b.hasHours && !b.hasDates
-              ? { label: "Nuevo", cls: "bg-[#f1f3f4] text-[#5d6b77]" }
-              : { label: "En curso", cls: "bg-[#e0fbf9] text-[#065f5a]" };
-      return { p, consumed, done, b, badge };
-    });
+            ? "limite"
+            : total === 0 && consumed === 0 && !b.hasHours && !p.startDate && !p.endDate
+              ? "nuevo"
+              : "curso";
+      const pending = total - done;
+      const alert =
+        state === "rojo"
+          ? [
+              b.redHours > 0 && `${hoursLabel(b.redHours)} sobre lo cubicado`,
+              b.lateDays > 0 && `${plural(b.lateDays, "día", "días")} de atraso`,
+            ]
+              .filter(Boolean)
+              .join(" y ")
+          : state === "limite"
+            ? `${b.remainingHours > 0 ? `Quedan ${hoursLabel(b.remainingHours)}` : "No quedan horas"}${
+                pending > 0 ? ` para ${plural(pending, "tarea", "tareas")}` : ""
+              }`
+            : null;
+      return {
+        id: p.id,
+        name: p.name,
+        href: projectHref(p, p.client),
+        client: p.client,
+        state,
+        alert,
+        done,
+        total,
+        consumed,
+        estimated: b.hasHours ? p.estimatedHours : null,
+        overHours: b.redHours > 0,
+        late: b.lateDays > 0,
+        endDate: p.endDate,
+      };
+    })
+    .sort((a, b) => RANK[a.state] - RANK[b.state]); // estable: conserva cliente y nombre
 
-  const byClient = new Map<string, { client: (typeof projects)[number]["client"]; items: typeof cards }>();
-  for (const c of cards) {
-    const g = byClient.get(c.p.client.id) ?? { client: c.p.client, items: [] };
-    g.items.push(c);
-    byClient.set(c.p.client.id, g);
-  }
-  const summary = {
-    total: cards.length,
-    red: cards.filter((c) => c.badge.label === "En rojo").length,
-    finished: cards.filter((c) => c.badge.label === "Finalizado").length,
+  const attention = cards.filter((c) => c.alert);
+  const running = cards.filter((c) => c.state === "curso" || c.state === "nuevo");
+  const finished = cards.filter((c) => c.state === "finalizado");
+  const finishedShown = showAllFinished || term ? finished : finished.slice(0, FINISHED_PREVIEW);
+
+  const byClient = new Map<string, ProjectCard[]>();
+  for (const c of cards) byClient.set(c.client.id, [...(byClient.get(c.client.id) ?? []), c]);
+  const clientGroups = [...byClient.values()].sort((a, b) => a[0].client.name.localeCompare(b[0].client.name, "es"));
+
+  const hrefWith = (extra: Record<string, string>) => {
+    const qs = new URLSearchParams({ ...(q && { q }), ...extra }).toString();
+    return qs ? `/proyectos?${qs}` : "/proyectos";
   };
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e4e8ec] bg-white px-6 py-3">
-        <div>
-          <h1 className="font-brand text-base font-semibold">Proyectos</h1>
-          <p className="text-xs text-[#5d6b77]">
-            {summary.total} proyecto{summary.total === 1 ? "" : "s"}
-            {summary.red > 0 && <span className="font-semibold text-[#a01830]"> · {summary.red} en rojo</span>}
-            {summary.finished > 0 && ` · ${summary.finished} finalizado${summary.finished === 1 ? "" : "s"}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <form className="flex items-center">
+      <header className="border-b border-[#e1e6ea] bg-white px-4 py-3.5 sm:px-7">
+        <div className="flex max-w-[1280px] flex-wrap items-center gap-3">
+          <div className="mr-auto">
+            <h1 className="font-brand text-xl font-extrabold leading-6">Proyectos</h1>
+            <p className="mt-0.5 flex flex-wrap gap-x-3.5 text-[13px] text-[#56616d]">
+              <span>{plural(attention.length + running.length, "activo", "activos")}</span>
+              {attention.length > 0 && (
+                <span className="font-semibold text-[#b3262e]">
+                  {plural(attention.length, "requiere atención", "requieren atención")}
+                </span>
+              )}
+              <span>{plural(finished.length, "finalizado", "finalizados")}</span>
+            </p>
+          </div>
+          <nav aria-label="Agrupar proyectos" className="flex rounded-lg bg-[#f4f6f8] p-[3px] text-[13px]">
+            <ViewLink href={hrefWith({})} active={!byClientView}>
+              Por estado
+            </ViewLink>
+            <ViewLink href={hrefWith({ vista: "cliente" })} active={byClientView}>
+              Por cliente
+            </ViewLink>
+          </nav>
+          <form action="/proyectos" className="w-full sm:w-[230px]">
+            {byClientView && <input type="hidden" name="vista" value="cliente" />}
             <input
+              key={q}
+              type="search"
               name="q"
               defaultValue={q}
+              aria-label="Buscar proyecto o cliente"
               placeholder="Buscar proyecto o cliente…"
-              className="w-56 rounded-lg border border-[#e4e8ec] px-3 py-2 text-sm outline-none focus:border-[#0bdbcf]"
+              className="h-[38px] w-full rounded-lg border border-[#c5ced5] bg-white px-3 text-sm placeholder:text-[#66717c] focus:border-[#1d7068] focus:outline-2 focus:outline-[#64d8ce]"
             />
           </form>
-          {canCreate && (
-            <Link
-              href="/proyectos/nuevo"
-              className="rounded-lg bg-[#0bdbcf] px-3 py-2 text-sm font-semibold text-[#081826] hover:bg-[#09c4ba]"
-            >
-              + Nuevo proyecto
-            </Link>
-          )}
+          {canCreate && <NewProjectLink />}
         </div>
       </header>
 
-      <div className="relative flex-1 space-y-8 overflow-y-auto p-6">
-        {byClient.size === 0 && (
-          <div className="rounded-2xl border border-dashed border-[#d5dbe1] bg-white px-6 py-14 text-center">
-            <div className="text-3xl" aria-hidden>
-              🗂️
+      <div className="relative flex-1 overflow-y-auto px-4 py-[26px] sm:px-7">
+        <div className="max-w-[1280px] space-y-9">
+          {cards.length === 0 && (
+            <div className="rounded-xl border border-[#e1e6ea] bg-white px-6 py-14 text-center">
+              <p className="font-semibold">{term ? "Ningún proyecto coincide con la búsqueda" : "Aún no hay proyectos"}</p>
+              <p className="mt-1 text-sm text-[#56616d]">
+                {term ? "Prueba con otro nombre." : "Crea el primero para llevar su cubicación, etapas y Gantt."}
+              </p>
+              <div className="mt-4 flex justify-center">
+                {term ? (
+                  <Link
+                    href={byClientView ? "/proyectos?vista=cliente" : "/proyectos"}
+                    className="text-sm font-semibold text-[#1d7068] hover:underline"
+                  >
+                    Quitar búsqueda
+                  </Link>
+                ) : (
+                  canCreate && <NewProjectLink />
+                )}
+              </div>
             </div>
-            <p className="mt-2 font-semibold">{term ? "Ningún proyecto coincide con la búsqueda" : "Aún no hay proyectos"}</p>
-            <p className="mt-1 text-sm text-[#5d6b77]">
-              {term ? "Prueba con otro nombre." : "Crea el primero para llevar su cubicación, etapas y Gantt."}
-            </p>
-            {canCreate && !term && (
-              <Link
-                href="/proyectos/nuevo"
-                className="mt-4 inline-block rounded-lg bg-[#0bdbcf] px-4 py-2 text-sm font-semibold text-[#081826] hover:bg-[#09c4ba]"
-              >
-                + Nuevo proyecto
-              </Link>
-            )}
-          </div>
-        )}
+          )}
 
-        {[...byClient.values()].map(({ client, items }) => (
-          <section key={client.id}>
-            <div className="mb-3 flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full" style={{ background: client.color || "#08a89f" }} />
-              <h2 className="text-sm font-semibold">{client.name}</h2>
-              <span className="rounded bg-[#eceff1] px-1.5 text-xs text-[#5d6b77]">{items.length}</span>
-              {canCreate && (
-                <Link
-                  href={`/proyectos/nuevo?cliente=${client.id}`}
-                  className="ml-auto text-xs font-semibold text-[#08a89f] hover:underline"
-                >
-                  + Proyecto
-                </Link>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {items.map(({ p, consumed, done, b, badge }) => (
-                <Link
-                  key={p.id}
-                  href={projectHref(p, p.client)}
-                  className="group rounded-2xl border border-[#e4e8ec] bg-white p-4 transition hover:border-[#0bdbcf] hover:shadow-sm"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 font-semibold leading-snug group-hover:text-[#08a89f]">{p.name}</div>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-xs text-[#5d6b77]">
-                    {p.startDate && p.endDate ? `${shortDate(p.startDate)} → ${shortDate(p.endDate)}` : "Sin fechas definidas"}
-                    {b.lateDays > 0 && (
-                      <span className="ml-2 font-semibold text-[#d21f3c]">{b.lateDays} d de atraso</span>
-                    )}
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="mb-1 flex justify-between text-xs text-[#5d6b77]">
-                      <span>Tareas</span>
-                      <span>
-                        {done} de {p.requests.length}
-                      </span>
-                    </div>
-                    <Bar pct={p.requests.length ? (done / p.requests.length) * 100 : 0} color="#0bdbcf" />
-                  </div>
-
-                  <div className="mt-3">
-                    <div className="mb-1 flex justify-between text-xs text-[#5d6b77]">
-                      <span>Horas</span>
-                      {b.hasHours ? (
-                        <span>
-                          {hoursLabel(consumed)} de {hoursLabel(p.estimatedHours!)}
-                          {b.redHours > 0 && (
-                            <span className="ml-1 font-semibold text-[#d21f3c]">(+{hoursLabel(b.redHours)})</span>
-                          )}
-                        </span>
-                      ) : (
-                        <span>{hoursLabel(consumed)} · sin cubicación</span>
-                      )}
-                    </div>
-                    {b.hasHours && (
-                      <Bar pct={b.pctUsed} color={b.redHours > 0 ? "#d21f3c" : b.pctUsed >= 80 ? "#c97416" : "#0e9f6e"} />
-                    )}
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-[#f1f3f4] pt-2 text-[11px] text-[#7f7f7f]">
-                    <span>
-                      {p._count.stages} etapa{p._count.stages === 1 ? "" : "s"}
-                    </span>
-                    <span className="font-semibold text-[#08a89f] opacity-0 transition group-hover:opacity-100">Abrir →</span>
-                  </div>
-                </Link>
+          {byClientView ? (
+            <div className="grid items-start gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,460px),1fr))]">
+              {clientGroups.map((items) => (
+                <ClientPanel key={items[0].client.id} items={items} canCreate={canCreate} openFinished={!!term} />
               ))}
             </div>
-          </section>
-        ))}
+          ) : (
+            <>
+              <Section title="Requieren atención" hint="Atrasados, excedidos o con pocas horas" items={attention}>
+                <CardGrid items={attention} canPlan={canPlan} />
+              </Section>
+              <Section title="En marcha" hint="Sin alertas de plazo ni de horas" items={running}>
+                <CardGrid items={running} canPlan={canPlan} />
+              </Section>
+              <Section title="Finalizados" hint={`${finished.length} en total`} items={finished}>
+                <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))]">
+                  {finishedShown.map((p) => (
+                    <Link key={p.id} href={p.href} className={`${CARD} p-3.5`}>
+                      <Who project={p} soft />
+                      <p className="mt-2.5 text-[13px] text-[#56616d]">
+                        <span className="font-semibold text-[#0c1825]">{plural(p.total, "tarea", "tareas")}</span> en{" "}
+                        {hoursLabel(p.consumed)}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+                {finishedShown.length < finished.length && (
+                  <Link
+                    href={hrefWith({ finalizados: "todos" })}
+                    scroll={false}
+                    className="mt-3.5 inline-flex h-9 items-center rounded-lg border border-[#c5ced5] bg-white px-4 text-[13px] font-semibold hover:border-[#0c1825]"
+                  >
+                    Ver los {finished.length} finalizados
+                  </Link>
+                )}
+              </Section>
+            </>
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+const CARD =
+  "flex flex-col overflow-hidden rounded-xl border border-[#e1e6ea] bg-white transition hover:border-[#9fb0bb] hover:shadow-[0_6px_16px_-6px_#0c18252e] motion-reduce:transition-none";
+
+function NewProjectLink() {
+  return (
+    <Link
+      href="/proyectos/nuevo"
+      className="flex h-[38px] items-center whitespace-nowrap rounded-lg bg-[#64d8ce] px-3.5 text-sm font-semibold text-[#0c1825] hover:bg-[#7de0d7]"
+    >
+      + Nuevo proyecto
+    </Link>
+  );
+}
+
+function ViewLink({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "true" : undefined}
+      className={`flex h-8 items-center rounded-md px-3.5 ${
+        active
+          ? "bg-white font-semibold text-[#0c1825] shadow-[0_1px_2px_#0c182526]"
+          : "text-[#56616d] hover:text-[#0c1825]"
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+function Section({ title, hint, items, children }: { title: string; hint: string; items: ProjectCard[]; children: ReactNode }) {
+  if (items.length === 0) return null;
+  return (
+    <section>
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-[13px] text-[#56616d]">{hint}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function CardGrid({ items, canPlan }: { items: ProjectCard[]; canPlan: boolean }) {
+  return (
+    <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,256px),1fr))]">
+      {items.map((p) => (
+        <Card key={p.id} project={p} canPlan={canPlan} />
+      ))}
+    </div>
+  );
+}
+
+function Who({ project: p, soft }: { project: ProjectCard; soft?: boolean }) {
+  return (
+    <div className="flex min-h-10 items-center gap-2.5">
+      <ClientMark name={p.client.name} color={p.client.color} soft={soft} />
+      <div className="min-w-0">
+        <h3 className={`font-semibold leading-5 [overflow-wrap:anywhere] ${soft ? "text-sm" : "text-[15px]"}`}>{p.name}</h3>
+        <p className="text-xs text-[#56616d]">{p.client.name}</p>
+      </div>
+    </div>
+  );
+}
+
+const pctDone = (p: ProjectCard) => (p.total > 0 ? Math.floor((p.done / p.total) * 100) : 0);
+
+function Card({ project: p, canPlan }: { project: ProjectCard; canPlan: boolean }) {
+  return (
+    <Link href={p.href} className={CARD}>
+      <div className="flex flex-1 flex-col p-4">
+        <Who project={p} />
+        {p.state === "nuevo" ? (
+          <>
+            <p className="my-4 text-[13px] text-[#56616d]">Aún no tiene tareas, fechas ni horas cubicadas.</p>
+            {canPlan && (
+              <span className="mt-auto flex h-8 items-center justify-center rounded-[7px] border border-black text-[12.5px] font-semibold">
+                Armar el plan
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="mt-[18px] flex items-baseline gap-2">
+              <span className="text-[32px] font-semibold leading-8 tracking-[-0.8px]">{pctDone(p)}%</span>
+              <span className="text-[13px] text-[#56616d]">
+                {p.total > 0 ? `${p.done} de ${plural(p.total, "tarea", "tareas")}` : "sin tareas aún"}
+              </span>
+            </p>
+            <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-[3px] bg-[#e9edf0]">
+              <div className="h-full rounded-[3px] bg-[#64d8ce]" style={{ width: `${pctDone(p)}%` }} />
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3">
+              <Fact
+                label="Horas usadas"
+                value={hoursLabel(p.consumed)}
+                hint={p.estimated != null ? `de ${hoursLabel(p.estimated)}` : "sin cubicar"}
+                bad={p.overHours}
+              />
+              <Fact
+                label="Entrega"
+                value={p.endDate ? shortDate(p.endDate) : "Sin fecha"}
+                hint={p.endDate ? relativeDays(daysUntil(p.endDate)) : undefined}
+                bad={p.late}
+              />
+            </dl>
+          </>
+        )}
+      </div>
+      {p.alert && (
+        <p
+          className={`flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold ${
+            p.state === "rojo" ? "bg-[#fbeaea] text-[#b3262e]" : "bg-[#fdf0dc] text-[#8a5200]"
+          }`}
+        >
+          <AlertIcon />
+          {p.alert}
+        </p>
+      )}
+    </Link>
+  );
+}
+
+function Fact({ label, value, hint, bad }: { label: string; value: string; hint?: string; bad: boolean }) {
+  return (
+    <div>
+      <dt className="text-xs text-[#56616d]">{label}</dt>
+      <dd className="mt-px text-sm">
+        <span className={`font-semibold ${bad ? "text-[#b3262e]" : ""}`}>{value}</span>
+        {hint && <span className="block text-xs text-[#56616d]">{hint}</span>}
+      </dd>
+    </div>
+  );
+}
+
+function AlertIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      className="shrink-0"
+    >
+      <circle cx="8" cy="8" r="6.3" />
+      <path d="M8 4.8v3.8M8 11v.1" />
+    </svg>
+  );
+}
+
+const TAGS: Record<State, string> = {
+  rojo: "bg-[#fbeaea] text-[#b3262e]",
+  limite: "bg-[#fdf0dc] text-[#8a5200]",
+  curso: "bg-[#e3f6f4] text-[#1d7068]",
+  nuevo: "bg-[#eef1f4] text-[#56616d]",
+  finalizado: "",
+};
+
+function ClientPanel({ items, canCreate, openFinished }: { items: ProjectCard[]; canCreate: boolean; openFinished: boolean }) {
+  const { client } = items[0];
+  const active = items.filter((p) => p.state !== "finalizado");
+  const finished = items.filter((p) => p.state === "finalizado");
+  const hours = (list: ProjectCard[]) => hoursLabel(list.reduce((a, p) => a + p.consumed, 0));
+  return (
+    <section className="overflow-hidden rounded-xl border border-[#e1e6ea] bg-white">
+      <div className="flex items-center gap-3 p-4">
+        <ClientMark name={client.name} color={client.color} />
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold leading-5 [overflow-wrap:anywhere]">{client.name}</h2>
+          <p className="text-[13px] text-[#56616d]">
+            {plural(active.length, "activo", "activos")}, {hours(items)} en total
+          </p>
+        </div>
+        {canCreate && (
+          <Link
+            href={`/proyectos/nuevo?cliente=${client.id}`}
+            aria-label={`Nuevo proyecto de ${client.name}`}
+            className="ml-auto flex h-8 shrink-0 items-center rounded-[7px] border border-black px-3 text-[12.5px] font-semibold hover:bg-[#f4f6f8]"
+          >
+            + Proyecto
+          </Link>
+        )}
+      </div>
+
+      {active.map((p) => (
+        <Link
+          key={p.id}
+          href={p.href}
+          className="grid grid-cols-[52px_1fr] items-center gap-x-3 gap-y-2 border-t border-[#e1e6ea] px-4 py-3 hover:bg-[#f8fafb] sm:grid-cols-[52px_1fr_auto]"
+        >
+          <span className="text-xl font-semibold tracking-[-0.4px]">{p.total > 0 ? `${pctDone(p)}%` : "–"}</span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold [overflow-wrap:anywhere]">{p.name}</span>
+            <span className="block text-xs text-[#56616d]">
+              {p.state === "nuevo"
+                ? "Sin tareas aún"
+                : `${hoursLabel(p.consumed)}${p.estimated != null ? ` de ${hoursLabel(p.estimated)}` : ""}, ${
+                    p.endDate ? `entrega ${shortDate(p.endDate)}` : "sin fecha"
+                  }`}
+            </span>
+          </span>
+          <span
+            className={`col-start-2 justify-self-start rounded-md px-2 py-0.5 text-xs font-semibold sm:col-start-3 sm:max-w-[190px] ${TAGS[p.state]}`}
+          >
+            {p.alert ?? (p.state === "nuevo" ? "Por comenzar" : "En curso")}
+          </span>
+        </Link>
+      ))}
+
+      {finished.length > 0 && (
+        <details key={String(openFinished)} open={openFinished} className="border-t border-[#e1e6ea]">
+          <summary className="cursor-pointer px-4 py-2.5 text-[13px] text-[#56616d] hover:bg-[#f8fafb]">
+            <span className="font-semibold text-[#0c1825]">{plural(finished.length, "finalizado", "finalizados")}</span> en{" "}
+            {hours(finished)}
+          </summary>
+          <ul className="pb-2">
+            {finished.map((p) => (
+              <li key={p.id}>
+                <Link href={p.href} className="flex justify-between gap-3 px-4 py-1.5 text-[13px] hover:bg-[#f8fafb]">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
+                  <span className="shrink-0 text-[#56616d]">
+                    {plural(p.total, "tarea", "tareas")}, {hoursLabel(p.consumed)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }

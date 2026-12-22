@@ -4,6 +4,13 @@ Formato libre, en español, agrupado por fecha — no todos los commits, los
 hitos. Para el detalle línea por línea, `git log`. El roadmap completo
 (checklist, decisiones, pendientes) vive en el artifact publicado, no acá.
 
+## 2026-12-22
+
+- **Rediseño de Clientes y Proyectos**: `/clientes` separa a quienes tienen
+  bolsa de horas de quienes no, con buscador y filtro Mantención (con bolsa) /
+  Proyectos (con proyectos sin archivar). `/proyectos` se ordena por urgencia
+  (Requieren atención, En marcha, Finalizados) y se puede ver por cliente.
+
 ## 2026-12-09
 
 - **Protocolos** (`docs/funcional-checklist-y-protocolos.md`): cada protocolo
