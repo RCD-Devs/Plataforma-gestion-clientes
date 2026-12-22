@@ -403,15 +403,15 @@ export default async function ClientReportPage({
             <table className="w-full min-w-[820px] text-sm">
               <thead>
                 <tr className="border-b border-[#e4e8ec] text-left text-xs text-[#5d6b77]">
-                  <th className="px-4 py-2.5 font-semibold">Solicitud</th>
-                  <th className="px-4 py-2.5 font-semibold">Tipo</th>
-                  <th className="px-4 py-2.5 font-semibold">Proyecto</th>
-                  <th className="px-4 py-2.5 font-semibold">Ingreso</th>
-                  <th className="px-4 py-2.5 font-semibold">Finalización</th>
-                  <th className="px-4 py-2.5 font-semibold">SLA</th>
-                  <th className="px-4 py-2.5 font-semibold">Estado</th>
-                  <th className="px-4 py-2.5 font-semibold">Responsable</th>
-                  <th className="px-4 py-2.5 font-semibold">Horas</th>
+                  <th className="px-3 py-2.5 font-semibold">Solicitud</th>
+                  <th className="px-3 py-2.5 font-semibold">Tipo</th>
+                  <th className="px-3 py-2.5 font-semibold">Proyecto</th>
+                  <th className="px-3 py-2.5 font-semibold">Ingreso</th>
+                  <th className="px-3 py-2.5 font-semibold">Finalización</th>
+                  <th className="px-3 py-2.5 font-semibold">SLA</th>
+                  <th className="px-3 py-2.5 font-semibold">Estado</th>
+                  <th className="px-3 py-2.5 font-semibold">Responsable</th>
+                  <th className="px-3 py-2.5 font-semibold">Horas</th>
                 </tr>
               </thead>
               <tbody>
@@ -430,7 +430,7 @@ export default async function ClientReportPage({
                       key={r.id}
                       className="border-b border-[#f1f3f4] last:border-0 hover:bg-[#f8fafb]"
                     >
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <Link href={`/solicitudes/${r.key}`}>
                           <div className="text-xs text-[#7f7f7f]">{r.key}</div>
                           <div className="max-w-xs truncate font-medium">
@@ -438,15 +438,15 @@ export default async function ClientReportPage({
                           </div>
                         </Link>
                       </td>
-                      <td className="px-4 py-3 text-[#5d6b77]">{r.type}</td>
-                      <td className="px-4 py-3 text-[#5d6b77]">{r.project?.name ?? "—"}</td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="px-3 py-3 text-[#5d6b77]">{r.type}</td>
+                      <td className="px-3 py-3 text-[#5d6b77]">{r.project?.name ?? "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3">
                         {shortDate(r.createdAt)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-3">
                         {r.finalizedAt ? shortDate(r.finalizedAt) : "—"}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td className="whitespace-nowrap px-3 py-3">
                         {sla != null ? (
                           <span
                             style={{ color: rangeMeta?.color }}
@@ -458,7 +458,7 @@ export default async function ClientReportPage({
                           "—"
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <span
                           style={{
                             color: statusMap[r.status]?.color,
@@ -471,12 +471,12 @@ export default async function ClientReportPage({
                           {statusMap[r.status]?.label ?? r.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         {r.assignee?.name ?? (
                           <span className="text-[#6b7280]">Sin asignar</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-medium">
+                      <td className="px-3 py-3 font-medium">
                         {hrs > 0 ? hoursLabel(hrs) : "—"}
                       </td>
                     </tr>

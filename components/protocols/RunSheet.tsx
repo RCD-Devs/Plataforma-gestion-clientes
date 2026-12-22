@@ -118,17 +118,17 @@ export function RunSheet({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-[#e4e8ec] bg-white">
-        <table className="w-full min-w-[1100px] text-left text-xs">
+        <table className="w-full min-w-[1040px] text-left text-xs">
           <thead className="sticky top-0 border-b border-[#e4e8ec] bg-white text-[#5d6b77]">
             <tr>
               <th className="w-16 px-2 py-2 font-medium">ID</th>
               <th className="px-2 py-2 font-medium">Ítem</th>
-              <th className="w-36 px-2 py-2 font-medium">Responsable</th>
+              <th className="w-32 px-2 py-2 font-medium">Responsable</th>
               <th className="w-32 px-2 py-2 font-medium">Estado</th>
               {showMeta && <th className="w-20 px-2 py-2 font-medium">Nivel</th>}
               <th className="w-20 px-2 py-2 font-medium">Fecha</th>
-              <th className="w-56 px-2 py-2 font-medium">Notas</th>
-              <th className="w-40 px-2 py-2 font-medium">Evidencia</th>
+              <th className="w-48 px-2 py-2 font-medium">Notas</th>
+              <th className="w-36 px-2 py-2 font-medium">Evidencia</th>
               <th className="w-32 px-2 py-2 font-medium">Tareas</th>
             </tr>
           </thead>
