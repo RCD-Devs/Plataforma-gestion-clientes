@@ -68,6 +68,7 @@ const {
   restoreRequest,
   deleteClient,
   updateRequestDetails,
+  renameRequest,
   updateScheduleBlock,
   createSubtask,
   deriveRunItem,
@@ -600,6 +601,31 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       await prisma.request.delete({ where: { id: task.id } });
       await prisma.project.delete({ where: { id: project.id } });
+    });
+
+    it("renameRequest: exige alcance, rechaza vacío y archivadas, y solo toca el título", async () => {
+      const task = await prisma.request.create({
+        data: { key: `REN-${suffix}`, title: "Antes", description: "Detalle", clientId: clientA.id, status: "POR_HACER" },
+      });
+      const title = async () => (await prisma.request.findUniqueOrThrow({ where: { id: task.id } })).title;
+
+      currentUser = CLIENTE_FIXTURE;
+      expect((await renameRequest(task.id, "Ajeno")).ok).toBe(false);
+      currentUser = admin;
+      expect((await renameRequest(task.id, "   ")).ok).toBe(false);
+      expect(await title()).toBe("Antes");
+
+      expect((await renameRequest(task.id, "  Después ")).ok).toBe(true);
+      const fresh = await prisma.request.findUniqueOrThrow({ where: { id: task.id }, include: { activities: true } });
+      expect(fresh).toMatchObject({ title: "Después", description: "Detalle", status: "POR_HACER" });
+      expect(fresh.activities.map((a) => a.message)).toEqual(["Cambió el título: «Antes» → «Después»"]);
+
+      await prisma.request.update({ where: { id: task.id }, data: { archivedAt: new Date() } });
+      expect((await renameRequest(task.id, "Otro")).ok).toBe(false);
+      expect(await title()).toBe("Después");
+
+      await prisma.activity.deleteMany({ where: { requestId: task.id } });
+      await prisma.request.delete({ where: { id: task.id } });
     });
 
     it("protocolos: la persona del rol recibe el ítem, lo deriva sin requests.assign y la tarea es interna", async () => {

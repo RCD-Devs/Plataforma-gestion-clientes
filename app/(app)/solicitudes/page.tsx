@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { requestVisibilityWhere } from "@/lib/authz";
 import { Filters } from "@/components/Filters";
+import { EditableTitle } from "@/components/EditableTitle";
 import { avatarSrc, Avatar, PriorityTag, ClientTag } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursLabel, relative } from "@/lib/format";
@@ -101,20 +102,26 @@ export default async function SolicitudesPage({
                     className="border-b border-[#f3f4f6] last:border-0 hover:bg-[#f9fafb]"
                   >
                     <td className="py-3 pl-4 pr-0 text-right align-top text-xs tabular-nums text-[#9ca3af]">{i + 1}</td>
-                    <td className="px-4 py-3">
-                      <Link href={`/solicitudes/${r.key}`} className="block">
-                        <div className="flex items-center gap-1.5">
-                          <ClientTag name={r.client.code || r.client.name} />
-                          <span className="text-xs text-[#6b7280]">{r.key}</span>
-                          {unreadIds.has(r.id) && (
-                            <span
-                              title="El cliente respondió y nadie lo ha visto"
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d21f3c]"
-                            />
-                          )}
-                        </div>
-                        <div className="mt-0.5 font-medium">{r.title}</div>
-                      </Link>
+                    <td className="relative px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <ClientTag name={r.client.code || r.client.name} />
+                        <span className="text-xs text-[#6b7280]">{r.key}</span>
+                        {unreadIds.has(r.id) && (
+                          <span
+                            title="El cliente respondió y nadie lo ha visto"
+                            className="relative z-10 h-1.5 w-1.5 shrink-0 rounded-full bg-[#d21f3c]"
+                          />
+                        )}
+                      </div>
+                      <div className="mt-0.5">
+                        <EditableTitle
+                          requestId={r.id}
+                          href={`/solicitudes/${r.key}`}
+                          title={r.title}
+                          canEdit={!r.archivedAt}
+                          className="font-medium"
+                        />
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       {r.assignee ? (

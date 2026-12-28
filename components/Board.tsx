@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
 import type { StatusInfo } from "@/lib/statuses";
 import { changeStatus } from "@/app/actions";
+import { EditableTitle } from "@/components/EditableTitle";
 import { Avatar, PriorityTag, ClientTag } from "@/components/ui";
 import { hoursLabel } from "@/lib/format";
 
@@ -47,35 +47,40 @@ export function Board({
         status: c.status,
         canDrag: c.canDrag,
         node: (
-          <div className="rounded-xl border border-[#e6e8eb] bg-white transition hover:border-[#0bdbcf] hover:shadow-sm">
-            {/* draggable=false: se arrastra la tarjeta, no el enlace */}
-            <Link href={`/solicitudes/${c.key}`} draggable={false} className="block p-3">
-              <div className="mb-2 flex items-center gap-1.5">
-                <ClientTag name={c.clientLabel} />
-                <PriorityTag priority={c.priority} />
+          <div className="relative rounded-xl border border-[#e6e8eb] bg-white p-3 transition hover:border-[#0bdbcf] hover:shadow-sm">
+            <div className="mb-2 flex items-center gap-1.5">
+              <ClientTag name={c.clientLabel} />
+              <PriorityTag priority={c.priority} />
+            </div>
+            <div className="mb-2">
+              <EditableTitle
+                requestId={c.id}
+                href={`/solicitudes/${c.key}`}
+                title={c.title}
+                canEdit={c.canDrag}
+                className="text-sm leading-snug"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[#6b7280]">{c.key}</span>
+              <div className="flex items-center gap-2">
+                {c.hours > 0 && (
+                  <span className="text-xs text-[#6b7280]">
+                    {hoursLabel(c.hours)}
+                  </span>
+                )}
+                {c.assignee ? (
+                  <Avatar
+                    name={c.assignee.name}
+                    color={c.assignee.color}
+                    photo={c.assignee.photo}
+                    size={22}
+                  />
+                ) : (
+                  <span className="h-[22px] w-[22px] rounded-full border border-dashed border-[#d1d5db]" />
+                )}
               </div>
-              <div className="mb-2 text-sm leading-snug">{c.title}</div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[#6b7280]">{c.key}</span>
-                <div className="flex items-center gap-2">
-                  {c.hours > 0 && (
-                    <span className="text-xs text-[#6b7280]">
-                      {hoursLabel(c.hours)}
-                    </span>
-                  )}
-                  {c.assignee ? (
-                    <Avatar
-                      name={c.assignee.name}
-                      color={c.assignee.color}
-                      photo={c.assignee.photo}
-                      size={22}
-                    />
-                  ) : (
-                    <span className="h-[22px] w-[22px] rounded-full border border-dashed border-[#d1d5db]" />
-                  )}
-                </div>
-              </div>
-            </Link>
+            </div>
           </div>
         ),
       }))}
