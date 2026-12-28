@@ -1066,6 +1066,7 @@ export async function createNewProject(formData: FormData) {
       name,
       slug,
       clientId,
+      description: String(formData.get("description") || "").trim(),
       startDate,
       endDate,
       estimatedHours: withBudget ? optHours(formData.get("estimatedHours")) : null,
@@ -1086,6 +1087,61 @@ export async function createNewProject(formData: FormData) {
 // propio "sitio-web" sin chocar (/proyectos/{cliente}/sitio-web).
 async function projectSlugTaken(slug: string, clientId: string) {
   return (await prisma.project.count({ where: { slug, clientId } })) > 0;
+}
+
+// Nombre y descripción de la ficha. El slug no cambia, para no romper links.
+export async function updateProjectDetails(projectId: string, formData: FormData) {
+  const user = await getSessionUser();
+  if (!user) return;
+  const project = await projectForAction(user, projectId, "projects.manage");
+  if (!project) return;
+  const name = String(formData.get("name") || "").trim();
+  if (!name) redirect(`/proyectos/${projectId}?error=nombre`);
+  await prisma.project.update({
+    where: { id: projectId },
+    data: { name, description: String(formData.get("description") || "").trim() },
+  });
+  await logAudit({
+    type: "project_details_updated",
+    actorId: user.id,
+    actorEmail: user.email,
+    detail: `projectId=${projectId}${name !== project.name ? `, nombre: ${project.name} → ${name}` : ""}`,
+  });
+  // El nombre aparece en tablero, solicitudes, reportes y portal.
+  revalidatePath("/", "layout");
+}
+
+// Borrado DEFINITIVO de un proyecto (solo ADMIN). Sus tareas no se borran:
+// quedan en el cliente sin proyecto (projectId/stageId → null por la FK), así
+// sus horas siguen contando en la bolsa. Etapas, reparto de horas y corridas
+// de protocolos sí se van en cascada.
+export async function deleteProject(projectId: string) {
+  const user = await getSessionUser();
+  if (!user || !user.roleCodes.includes("ADMIN")) return;
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { name: true, clientId: true, requests: { select: { id: true } } },
+  });
+  if (!project) return;
+  await prisma.$transaction([
+    prisma.activity.createMany({
+      data: project.requests.map((r) => ({
+        requestId: r.id,
+        type: "project_deleted",
+        message: `Quedó sin proyecto: se eliminó "${project.name}"`,
+        actorName: user.name,
+      })),
+    }),
+    prisma.project.delete({ where: { id: projectId } }),
+  ]);
+  await logAudit({
+    type: "admin_project_deleted",
+    actorId: user.id,
+    actorEmail: user.email,
+    detail: `projectId=${projectId} name=${project.name} clientId=${project.clientId} tareas=${project.requests.length}`,
+  });
+  revalidatePath("/", "layout");
+  redirect("/proyectos");
 }
 
 export async function setProjectActive(projectId: string, isActive: boolean) {
@@ -1138,6 +1194,8 @@ export async function setProjectActive(projectId: string, isActive: boolean) {
     detail: `projectId=${projectId}${finalized ? ` finalizadas=${finalized}` : ""}`,
   });
   revalidatePath(`/admin/clientes/${project.clientId}`);
+  revalidatePath("/proyectos", "layout");
+  revalidatePath("/portal/proyectos", "layout");
   if (finalized) {
     revalidatePath("/tablero");
     revalidatePath("/solicitudes");

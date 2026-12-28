@@ -54,11 +54,12 @@ export default async function ProyectosPage({
   if (!hasAccess(user.capabilities, "projects.view")) redirect("/mi-espacio");
   const canCreate = hasAccess(user.capabilities, "projects.manage");
   const canPlan = hasAccess(user.capabilities, "projects.budget");
+  const archivedView = canCreate && sp.archivados === "1";
 
   const [projects, statuses] = await Promise.all([
     prisma.project.findMany({
       where: {
-        archivedAt: null,
+        archivedAt: archivedView ? { not: null } : null,
         client: clientScopeWhere(user.capabilities, "projects.view", user.id),
       },
       include: {
@@ -158,26 +159,38 @@ export default async function ProyectosPage({
           <div className="mr-auto">
             <h1 className="font-brand text-xl font-extrabold leading-6">Proyectos</h1>
             <p className="mt-0.5 flex flex-wrap gap-x-3.5 text-[13px] text-[#56616d]">
-              <span>{plural(attention.length + running.length, "activo", "activos")}</span>
-              {attention.length > 0 && (
-                <span className="font-semibold text-[#b3262e]">
-                  {plural(attention.length, "requiere atención", "requieren atención")}
-                </span>
+              {archivedView ? (
+                <span>{plural(cards.length, "archivado", "archivados")}</span>
+              ) : (
+                <>
+                  <span>{plural(attention.length + running.length, "activo", "activos")}</span>
+                  {attention.length > 0 && (
+                    <span className="font-semibold text-[#b3262e]">
+                      {plural(attention.length, "requiere atención", "requieren atención")}
+                    </span>
+                  )}
+                  {inWarranty.length > 0 && <span>{inWarranty.length} en garantía</span>}
+                  <span>{plural(finished.length, "finalizado", "finalizados")}</span>
+                </>
               )}
-              {inWarranty.length > 0 && <span>{inWarranty.length} en garantía</span>}
-              <span>{plural(finished.length, "finalizado", "finalizados")}</span>
             </p>
           </div>
           <nav aria-label="Agrupar proyectos" className="flex rounded-lg bg-[#f4f6f8] p-[3px] text-[13px]">
-            <ViewLink href={hrefWith({})} active={!byClientView}>
+            <ViewLink href={hrefWith({})} active={!byClientView && !archivedView}>
               Por estado
             </ViewLink>
-            <ViewLink href={hrefWith({ vista: "cliente" })} active={byClientView}>
+            <ViewLink href={hrefWith({ vista: "cliente" })} active={byClientView && !archivedView}>
               Por cliente
             </ViewLink>
+            {canCreate && (
+              <ViewLink href={hrefWith({ archivados: "1" })} active={archivedView}>
+                Archivados
+              </ViewLink>
+            )}
           </nav>
           <form action="/proyectos" className="w-full sm:w-[230px]">
             {byClientView && <input type="hidden" name="vista" value="cliente" />}
+            {archivedView && <input type="hidden" name="archivados" value="1" />}
             <input
               key={q}
               type="search"
@@ -196,26 +209,30 @@ export default async function ProyectosPage({
         <div className="max-w-[1280px] space-y-9">
           {cards.length === 0 && (
             <div className="rounded-xl border border-[#e1e6ea] bg-white px-6 py-14 text-center">
-              <p className="font-semibold">{term ? "Ningún proyecto coincide con la búsqueda" : "Aún no hay proyectos"}</p>
+              <p className="font-semibold">{term ? "Ningún proyecto coincide con la búsqueda" : archivedView ? "No hay proyectos archivados" : "Aún no hay proyectos"}</p>
               <p className="mt-1 text-sm text-[#56616d]">
-                {term ? "Prueba con otro nombre." : "Crea el primero para llevar su cubicación, etapas y Gantt."}
+                {term ? "Prueba con otro nombre." : archivedView ? "Los que archives desde su ficha quedan acá." : "Crea el primero para llevar su cubicación, etapas y Gantt."}
               </p>
               <div className="mt-4 flex justify-center">
                 {term ? (
                   <Link
-                    href={byClientView ? "/proyectos?vista=cliente" : "/proyectos"}
+                    href={archivedView ? "/proyectos?archivados=1" : byClientView ? "/proyectos?vista=cliente" : "/proyectos"}
                     className="text-sm font-semibold text-[#1d7068] hover:underline"
                   >
                     Quitar búsqueda
                   </Link>
                 ) : (
-                  canCreate && <NewProjectLink />
+                  canCreate && !archivedView && <NewProjectLink />
                 )}
               </div>
             </div>
           )}
 
-          {byClientView ? (
+          {archivedView ? (
+            <Section title="Archivados" hint="Entra a la ficha para reactivarlos" items={cards}>
+              <MiniGrid items={cards} />
+            </Section>
+          ) : byClientView ? (
             <div className="grid items-start gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,460px),1fr))]">
               {clientGroups.map((items) => (
                 <ClientPanel key={items[0].client.id} items={items} canCreate={canCreate} openFinished={!!term} />
@@ -233,17 +250,7 @@ export default async function ProyectosPage({
                 <CardGrid items={inWarranty} canPlan={canPlan} />
               </Section>
               <Section title="Finalizados" hint={`${finished.length} en total`} items={finished}>
-                <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))]">
-                  {finishedShown.map((p) => (
-                    <Link key={p.id} href={p.href} className={`${CARD} p-3.5`}>
-                      <Who project={p} soft />
-                      <p className="mt-2.5 text-[13px] text-[#56616d]">
-                        <span className="font-semibold text-[#0c1825]">{plural(p.total, "tarea", "tareas")}</span> en{" "}
-                        {hoursLabel(p.consumed)}
-                      </p>
-                    </Link>
-                  ))}
-                </div>
+                <MiniGrid items={finishedShown} />
                 {finishedShown.length < finished.length && (
                   <Link
                     href={hrefWith({ finalizados: "todos" })}
@@ -310,6 +317,23 @@ function CardGrid({ items, canPlan }: { items: ProjectCard[]; canPlan: boolean }
     <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,256px),1fr))]">
       {items.map((p) => (
         <Card key={p.id} project={p} canPlan={canPlan} />
+      ))}
+    </div>
+  );
+}
+
+// Tarjeta breve: proyectos finalizados y archivados.
+function MiniGrid({ items }: { items: ProjectCard[] }) {
+  return (
+    <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))]">
+      {items.map((p) => (
+        <Link key={p.id} href={p.href} className={`${CARD} p-3.5`}>
+          <Who project={p} soft />
+          <p className="mt-2.5 text-[13px] text-[#56616d]">
+            <span className="font-semibold text-[#0c1825]">{plural(p.total, "tarea", "tareas")}</span> en{" "}
+            {hoursLabel(p.consumed)}
+          </p>
+        </Link>
       ))}
     </div>
   );

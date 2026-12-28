@@ -67,6 +67,17 @@ export default async function NuevoProyectoPage({
           <label className={labelCls}>Nombre del proyecto o sitio *</label>
           <input name="name" required placeholder="Ej. Sitio corporativo" className={inputCls} />
         </div>
+        <div>
+          <label htmlFor="description" className={labelCls}>De qué se trata (opcional)</label>
+          <textarea
+            id="description"
+            name="description"
+            rows={5}
+            placeholder="Objetivo, alcance, entregables, enlaces útiles…"
+            className={`${inputCls} resize-y`}
+          />
+          <p className="mt-1 text-[11px] text-[#7f7f7f]">Se ve en la ficha del proyecto, solo para el equipo.</p>
+        </div>
 
         {canBudget ? (
           <fieldset className="rounded-xl border border-[#e4e8ec] p-4">

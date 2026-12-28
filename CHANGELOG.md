@@ -6,6 +6,10 @@ hitos. Para el detalle línea por línea, `git log`. El roadmap completo
 
 ## 2026-12-28
 
+- **Proyectos, gestión completa**: la ficha abre con «Ficha del proyecto» (de
+  qué se trata, responsables, equipo, plazo) y desde ahí se edita, archiva o
+  reactiva; Admin puede eliminarlo (sus tareas y horas quedan en el cliente).
+  `/proyectos` suma la vista «Archivados».
 - **Calendario personal**: el buscador de tareas incluye las finalizadas; al
   crear un bloque se escribe la duración en horas y minutos y se puede
   registrar como horas trabajadas en el mismo paso.
