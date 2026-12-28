@@ -49,7 +49,18 @@ export async function loadProjectInsights(projectId: string, opts: { hideInterna
     prisma.project.findUnique({
       where: { id: projectId },
       include: {
-        client: { select: { id: true, name: true, slug: true, accountManagerId: true } },
+        client: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            isActive: true,
+            accountManagerId: true,
+            accountManager: { select: { name: true } },
+          },
+        },
+        leader: { select: { name: true } },
+        _count: { select: { protocolRuns: true } },
         stages: { orderBy: { sortOrder: "asc" } },
         // Archivadas incluidas: son histórico y sus horas siguen contando.
         requests: {

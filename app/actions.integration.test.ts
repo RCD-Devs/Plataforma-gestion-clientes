@@ -60,6 +60,8 @@ const {
   createUser,
   setProjectActive,
   setProjectCompleted,
+  deleteProject,
+  updateProjectDetails,
   submitRequest,
   setClientActive,
   logHours,
@@ -426,6 +428,55 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       await prisma.scheduleBlock.delete({ where: { id: block.id } });
       await prisma.request.delete({ where: { id: r.id } });
+    });
+
+    it("proyecto: se edita la ficha; eliminarlo es solo de Admin y conserva tareas y horas", async () => {
+      const c = await prisma.client.create({ data: { name: `Cliente CRUD ${suffix}`, accountManagerId: coordA.id } });
+      const project = await prisma.project.create({ data: { name: `Proy CRUD ${suffix}`, slug: "crud", clientId: c.id } });
+      const stage = await prisma.projectStage.create({ data: { name: "Diseño", projectId: project.id } });
+      const task = await prisma.request.create({
+        data: {
+          key: `CRUD-${suffix}`,
+          title: "Con horas",
+          clientId: c.id,
+          status: "POR_HACER",
+          projectId: project.id,
+          stageId: stage.id,
+          timeEntries: { create: { userId: admin.id, hours: 2, date: new Date() } },
+        },
+      });
+      const details = (name: string, description: string) => {
+        const fd = new FormData();
+        fd.set("name", name);
+        fd.set("description", description);
+        return updateProjectDetails(project.id, fd);
+      };
+
+      currentUser = coordB; // no coordina a este cliente
+      await details("Ajeno", "x");
+      currentUser = admin;
+      await expect(details("  ", "x")).rejects.toThrow("error=nombre");
+      await details("Renombrado", " Objetivo: vender ");
+      expect(await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).toMatchObject({
+        name: "Renombrado",
+        description: "Objetivo: vender",
+        slug: "crud",
+      });
+
+      currentUser = coordA; // coordina al cliente, pero no es Admin
+      await deleteProject(project.id);
+      expect(await prisma.project.count({ where: { id: project.id } })).toBe(1);
+
+      currentUser = admin;
+      await expect(deleteProject(project.id)).rejects.toThrow("redirect:/proyectos");
+      expect(await prisma.project.count({ where: { id: project.id } })).toBe(0);
+      expect(await prisma.projectStage.count({ where: { id: stage.id } })).toBe(0);
+      const kept = await prisma.request.findUniqueOrThrow({ where: { id: task.id }, include: { timeEntries: true } });
+      expect(kept).toMatchObject({ projectId: null, stageId: null, status: "POR_HACER" });
+      expect(kept.timeEntries).toHaveLength(1);
+
+      await prisma.request.deleteMany({ where: { clientId: c.id } });
+      await prisma.client.delete({ where: { id: c.id } });
     });
 
     it("archivar cliente: histórico de solo lectura; reactivarlo restaura en pausa solo ese lote", async () => {

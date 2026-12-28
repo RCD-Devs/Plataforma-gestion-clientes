@@ -15,6 +15,7 @@ import {
   setProjectCompleted,
   setRequestStage,
   updateProjectBudget,
+  updateProjectDetails,
 } from "@/app/actions";
 import { prisma } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -22,6 +23,9 @@ import { Bar, CompletionBadges } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursLabel, shortDate } from "@/lib/format";
 import { chileDateKey, toDateInput } from "@/lib/dates";
+import { PLATFORMS } from "@/lib/protocols";
+import { LinkedText } from "@/components/LinkedText";
+import { ProjectAdminButtons } from "@/components/ProjectAdminButtons";
 import { ProjectProtocols } from "@/components/protocols/ProjectProtocols";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +37,7 @@ const btnCls =
   "rounded-md bg-[#0bdbcf] px-3 py-2 text-sm font-semibold text-[#081826] hover:bg-[#09c4ba]";
 
 const ERRORS: Record<string, string> = {
+  nombre: "El nombre del proyecto es obligatorio.",
   fuera_marco: "La etapa debe quedar dentro del marco de fechas del proyecto (inicio y término de la cubicación).",
   etapas_fuera: "Hay etapas fuera de esas fechas: ajústalas antes de cambiar el marco del proyecto.",
   fechas_requeridas: "Con el proyecto en curso, la etapa adicional necesita fecha de inicio y de término.",
@@ -88,6 +93,44 @@ export default async function ProyectoPage({
   const proposedHours = project.stages.filter((s) => !s.isAdditional).reduce((a, s) => a + (s.estimatedHours ?? 0), 0);
   const today = chileDateKey(new Date());
   const launch = project.launchDate ? toDateInput(project.launchDate) : today;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const teamIds = new Set([...project.requests.map((r) => r.assigneeId), ...allocations.map((a) => a.userId)]);
+  const facts: [string, string][] = [
+    ["Cliente", project.client.name],
+    ["Encargado de cuenta", project.client.accountManager?.name ?? "—"],
+    ["Líder del proyecto", project.leader?.name ?? "—"],
+    ["Equipo", teamUsers.filter((u) => teamIds.has(u.id)).map((u) => u.name).join(", ") || "—"],
+    [
+      "Plataforma",
+      [
+        PLATFORMS.find((p) => p.key === project.platform)?.label,
+        project.ecommerce && "e-commerce",
+        project.migration && "migración",
+        project.multilang && "multiidioma",
+      ]
+        .filter(Boolean)
+        .join(" · ") || "—",
+    ],
+    [
+      "Plazo",
+      project.startDate || project.endDate
+        ? `${project.startDate ? shortDate(project.startDate) : "Sin inicio"} → ${project.endDate ? shortDate(project.endDate) : "sin término"}`
+        : "—",
+    ],
+    ["Lanzamiento", project.launchDate ? shortDate(project.launchDate) : "—"],
+    ["Horas estimadas", project.estimatedHours ? hoursLabel(project.estimatedHours) : "—"],
+  ];
+  const lost = [
+    project.stages.length > 0 && plural(project.stages.length, "etapa", "etapas"),
+    project._count.protocolRuns > 0 && plural(project._count.protocolRuns, "protocolo corrido", "protocolos corridos"),
+  ].filter(Boolean);
+  const losses = [
+    `Se pierde su ficha y su cubicación${lost.length ? `, con ${lost.join(" y ")}` : ""}.`,
+    project.requests.length > 0 &&
+      `Sus tareas (${project.requests.length}) y sus horas se conservan en ${project.client.name}, sin proyecto.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const frameMin = project.startDate ? toDateInput(project.startDate) : undefined;
   const frameMax = project.endDate ? toDateInput(project.endDate) : undefined;
 
@@ -100,6 +143,21 @@ export default async function ProyectoPage({
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="font-brand text-base font-semibold">{project.name}</h1>
           <CompletionBadges progress={progress} />
+          {project.archivedAt && (
+            <span className="rounded bg-[#eef1f4] px-1.5 py-0.5 text-[11px] font-semibold text-[#5d6b77]">
+              Archivado el {shortDate(project.archivedAt)}
+            </span>
+          )}
+          <div className="ml-auto">
+            <ProjectAdminButtons
+              id={project.id}
+              name={project.name}
+              archived={!!project.archivedAt}
+              canArchive={canManage && project.client.isActive}
+              canDelete={user.roleCodes.includes("ADMIN")}
+              losses={losses}
+            />
+          </div>
         </div>
         <p className="text-xs text-[#5d6b77]">
           {project.client.name} ·{" "}
@@ -120,6 +178,60 @@ export default async function ProyectoPage({
             {ERRORS[error]}
           </div>
         )}
+
+        <section className="rounded-xl border border-[#e4e8ec] bg-white p-5">
+          <h2 className="mb-3 text-sm font-semibold">Ficha del proyecto</h2>
+          <div className="grid gap-6 md:grid-cols-[1fr_300px]">
+            <div className="min-w-0">
+              <div className="mb-1 text-xs font-semibold text-[#5d6b77]">De qué se trata</div>
+              {project.description ? (
+                <div className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
+                  <LinkedText text={project.description} />
+                </div>
+              ) : (
+                <p className="text-sm text-[#7f7f7f]">
+                  Sin descripción todavía.{canManage && " Agrégala en «Editar ficha»."}
+                </p>
+              )}
+            </div>
+            <dl className="space-y-2 text-sm md:border-l md:border-[#f1f3f4] md:pl-6">
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-[#5d6b77]">{label}</dt>
+                  <dd className="font-medium [overflow-wrap:anywhere]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          {canManage && (
+            // La key lo vuelve a montar (cerrado y con lo nuevo) al guardar.
+            <details key={`${project.name}|${project.description}`} className="mt-4 border-t border-[#f1f3f4] pt-4">
+              <summary className="cursor-pointer text-sm font-semibold text-[#08a89f]">Editar ficha</summary>
+              <form action={updateProjectDetails.bind(null, project.id)} className="mt-3 max-w-2xl space-y-3">
+                <div>
+                  <label htmlFor="project-name" className={labelCls}>Nombre del proyecto</label>
+                  <input id="project-name" name="name" required defaultValue={project.name} className={inputCls} />
+                </div>
+                <div>
+                  <label htmlFor="project-description" className={labelCls}>De qué se trata</label>
+                  <textarea
+                    id="project-description"
+                    name="description"
+                    rows={8}
+                    defaultValue={project.description}
+                    placeholder="Objetivo, alcance, entregables, enlaces útiles…"
+                    className={`${inputCls} resize-y`}
+                  />
+                  <p className="mt-1 text-[11px] text-[#7f7f7f]">
+                    Solo la ve el equipo. Las fechas y horas se editan en Cubicación; el líder, la plataforma y el
+                    lanzamiento, en Protocolos.
+                  </p>
+                </div>
+                <SubmitButton className={btnCls}>Guardar ficha</SubmitButton>
+              </form>
+            </details>
+          )}
+        </section>
 
         {(project.completedAt || canManage) && (
           <section className="rounded-xl border border-[#e4e8ec] bg-white p-5">
