@@ -31,7 +31,8 @@ import { AttachmentDeleteButton } from "@/components/AttachmentDeleteButton";
 import { CollaboratorsPanel } from "@/components/CollaboratorsPanel";
 import { SubmitButton } from "@/components/SubmitButton";
 import { FileInput } from "@/components/FileInput";
-import { MAX_FILE_SIZE_MB } from "@/lib/constants";
+import { LinkedText } from "@/components/LinkedText";
+import { ATTACHMENT_LABEL, MAX_FILE_SIZE_MB } from "@/lib/constants";
 import { getStatusMap, getStatuses, softBg } from "@/lib/statuses";
 
 export const dynamic = "force-dynamic";
@@ -219,7 +220,7 @@ export default async function RequestDetail({
               Descripción
             </h2>
             <div className="whitespace-pre-wrap rounded-xl border border-[#e6e8eb] bg-white p-4 text-sm">
-              {req.description || "—"}
+              {req.description ? <LinkedText text={req.description} /> : "—"}
             </div>
           </section>
 
@@ -239,13 +240,7 @@ export default async function RequestDetail({
                     className="flex min-w-0 flex-1 items-center gap-2"
                   >
                     <span className="rounded bg-[#f3f4f6] px-1.5 py-0.5 text-[10px] font-medium text-[#6b7280]">
-                      {a.kind === "pdf"
-                        ? "PDF"
-                        : a.kind === "png"
-                          ? "IMG"
-                          : a.kind === "url"
-                            ? "URL"
-                            : "FILE"}
+                      {ATTACHMENT_LABEL[a.kind] ?? "FILE"}
                     </span>
                     <span className="truncate">{a.name}</span>
                   </a>
@@ -283,7 +278,7 @@ export default async function RequestDetail({
                     required
                     className="block w-full cursor-pointer text-xs text-[#6b7280] file:mr-2 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#e0fbf9] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#08a89f] hover:file:bg-[#c9f5f1]"
                   />
-                  <span className="mt-1 block text-[10px] text-[#9ca3af]">PDF, PNG, JPG o GIF · hasta {MAX_FILE_SIZE_MB} MB</span>
+                  <span className="mt-1 block text-[10px] text-[#9ca3af]">PDF, DOCX, PNG, JPG o GIF · hasta {MAX_FILE_SIZE_MB} MB</span>
                 </label>
                 <button className="shrink-0 rounded-lg bg-[#0bdbcf] px-3 py-2 text-sm font-semibold text-[#081826] hover:bg-[#09c4ba]">
                   Subir

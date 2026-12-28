@@ -13,6 +13,14 @@ export const ARCHIVED_FILTER = "archivadas";
 export const MAX_FILE_SIZE_MB = 4;
 export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
+// Etiqueta de Attachment.kind; lo que no esté acá se muestra como "FILE".
+export const ATTACHMENT_LABEL: Record<string, string> = {
+  pdf: "PDF",
+  png: "IMG",
+  docx: "WORD",
+  url: "URL",
+};
+
 export const PRIORITIES = [
   { key: "BAJA", label: "Baja", color: "#7f7f7f" },
   { key: "MEDIA", label: "Media", color: "#08a89f" },

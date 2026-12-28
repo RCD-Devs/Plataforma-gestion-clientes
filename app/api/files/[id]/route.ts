@@ -28,7 +28,7 @@ export async function GET(
   if (!allowed) return new Response("No autorizado", { status: 403 });
 
   try {
-    // Solo las imágenes se previsualizan inline; el resto (hoy, PDF)
+    // Solo las imágenes se previsualizan inline; el resto (PDF, DOCX)
     // fuerza descarga — ver Nuevo #18.
     const download = attachment.kind === "png" ? false : attachment.name;
     const signedUrl = await getSignedDownloadUrl(safe, 60, download);

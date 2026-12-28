@@ -15,6 +15,8 @@ hitos. Para el detalle línea por línea, `git log`. El roadmap completo
   deja el proyecto al 100% (`Project.completedAt`) y abre 30 días de garantía,
   que se ven aparte en `/proyectos`, en el Gantt y en el portal. Las tareas que
   entran después no bajan el avance.
+- **Links y Word en las solicitudes**: los enlaces escritos en la descripción
+  quedan clickeables (equipo y portal) y los adjuntos aceptan `.docx`.
 
 ## 2026-12-22
 

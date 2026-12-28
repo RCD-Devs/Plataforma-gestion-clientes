@@ -8,6 +8,8 @@ import { CommentQuote } from "@/components/CommentForm";
 import { PriorityTag } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ClientPriorityStars } from "@/components/controls";
+import { LinkedText } from "@/components/LinkedText";
+import { ATTACHMENT_LABEL } from "@/lib/constants";
 import { longDate, relative } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +83,7 @@ export default async function PortalRequestDetail({
               Descripción
             </div>
             <p className="mt-1 whitespace-pre-wrap text-sm">
-              {req.description || "—"}
+              {req.description ? <LinkedText text={req.description} /> : "—"}
             </p>
           </div>
 
@@ -99,13 +101,7 @@ export default async function PortalRequestDetail({
                     className="inline-flex items-center gap-2 rounded-lg border border-[#e4e8ec] px-3 py-1.5 text-sm hover:border-[#0bdbcf]"
                   >
                     <span className="rounded bg-[#f1f3f4] px-1.5 py-0.5 text-[10px] font-semibold text-[#5d6b77]">
-                      {a.kind === "pdf"
-                        ? "PDF"
-                        : a.kind === "png"
-                          ? "IMG"
-                          : a.kind === "url"
-                            ? "URL"
-                            : "FILE"}
+                      {ATTACHMENT_LABEL[a.kind] ?? "FILE"}
                     </span>
                     <span className="max-w-56 truncate">{a.name}</span>
                   </a>
