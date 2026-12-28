@@ -39,7 +39,7 @@ import { isValidEmail, parseEmailList } from "@/lib/validate";
 import { getPortalContext, canActAsClient, PORTAL_CLIENT_COOKIE } from "@/lib/portal";
 import { stageDateIssue } from "@/lib/projectBudget";
 import { parseLocalDate, zonedTimeToUtc, chileDateKey } from "@/lib/dates";
-import { durationToMinutes } from "@/lib/format";
+import { durationToMinutes, minutesToHours } from "@/lib/format";
 import { addDaysKey, isDateKey } from "@/lib/followUps";
 import { replanSeries } from "@/lib/dailyPlanner";
 import { overlapsOf } from "@/lib/scheduleBlocks";
@@ -2946,11 +2946,36 @@ async function overlapWarnings(userId: string, start: Date, end: Date, excludeId
   }));
 }
 
+// Tareas finalizadas en las que la persona participó (o cargó horas), para el
+// buscador del calendario. Se piden al abrir el formulario y no con la página:
+// son muchas más que las abiertas y casi nunca se necesitan.
+export async function myFinishedTasks() {
+  const user = await getSessionUser();
+  if (!user || !isTeamRole(user.role)) return [];
+  const finalCodes = (await getStatuses()).filter((s) => s.isFinal).map((s) => s.code);
+  const rows = await prisma.request.findMany({
+    where: {
+      archivedAt: null,
+      deletedAt: null,
+      status: { in: finalCodes },
+      OR: [
+        { assigneeId: user.id },
+        { collaborators: { some: { userId: user.id } } },
+        { timeEntries: { some: { userId: user.id } } },
+      ],
+    },
+    select: { id: true, key: true, title: true, client: { select: { name: true } } },
+    orderBy: { updatedAt: "desc" },
+    take: 1000, // ponytail: tope por persona; buscar en el servidor si alguien lo supera
+  });
+  return rows.map((r) => ({ id: r.id, key: r.key, title: r.title, clientName: r.client.name, done: true }));
+}
+
 // Crea el bloque, ligado a una tarea existente o a una nueva creada al
 // vuelo con los mismos campos que una tarea común (tipo, cliente,
 // prioridad, etc.). El choque de horario nunca bloquea: solo se informa.
 // Si viene de una reunión de Google Calendar (googleEventId), además
-// registra de una vez las horas indicadas.
+// registra de una vez las horas indicadas; con `register`, las del bloque.
 export async function createScheduleBlock(formData: FormData): Promise<ScheduleResult> {
   const user = await getSessionUser();
   if (!user || !isTeamRole(user.role)) return { ok: false };
@@ -3014,6 +3039,10 @@ export async function createScheduleBlock(formData: FormData): Promise<ScheduleR
     data: { userId: user.id, requestId, start, end, note: note || null, googleEventId },
   });
   if (googleEventId) await logBlockHours(user, block.id, requestId, hours, note, start, "una reunión de Google Calendar");
+  else if (formData.get("register")) {
+    const blockHours = minutesToHours((end.getTime() - start.getTime()) / 60000);
+    await logBlockHours(user, block.id, requestId, blockHours, note, start, "su calendario");
+  }
   const overlaps = await overlapWarnings(user.id, start, end, block.id);
   revalidatePath("/perfil");
   return { ok: true, overlaps };

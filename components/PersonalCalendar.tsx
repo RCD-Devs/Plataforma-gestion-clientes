@@ -7,11 +7,13 @@ import {
   confirmScheduleBlockHours,
   createScheduleBlock,
   deleteScheduleBlock,
+  myFinishedTasks,
   updateScheduleBlock,
 } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { TaskPicker } from "@/components/TaskPicker";
 import { REQUEST_TYPES, PRIORITIES } from "@/lib/constants";
+import { clockToMinutes, minutesToClock, minutesToHours } from "@/lib/format";
 import { WEEKDAY_LABELS, expectedHours, extraHours, weekdayIndex } from "@/lib/workSchedule";
 
 export type CalendarBlock = {
@@ -36,6 +38,7 @@ export type CalendarTask = {
   key: string;
   title: string;
   clientName: string;
+  done?: boolean;
 };
 
 const START_HOUR = 0;
@@ -251,6 +254,7 @@ export function PersonalCalendar({
       showOverlaps(res.overlaps);
       router.refresh();
     }
+    return res.ok;
   }
 
   // Editar horario desde el popup: misma acción que arrastrar el bloque.
@@ -529,6 +533,57 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 const inputCls = "w-full rounded-lg border border-[#e4e8ec] px-3 py-2 text-sm outline-none focus:border-[#0bdbcf]";
 const labelCls = "mb-1 block text-xs font-semibold text-[#5d6b77]";
 
+// Duración en horas y minutos (en vez de horas decimales).
+function DurationFields({
+  h,
+  m,
+  onChange,
+}: {
+  h: string;
+  m: string;
+  onChange: (h: string, m: string) => void;
+}) {
+  const field = (label: string, value: string, min: number, max: number, set: (v: string) => void) => (
+    <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-[#5d6b77]">
+      <input
+        type="number"
+        inputMode="numeric"
+        step={1}
+        min={min}
+        max={max}
+        value={value}
+        required={min > 0}
+        onChange={(e) => set(e.target.value)}
+        aria-label={label}
+        className={inputCls}
+      />
+      {label === "Horas" ? "h" : "min"}
+    </label>
+  );
+  return (
+    <div role="group" aria-label="Duración" className="flex gap-3">
+      {field("Horas", h, 0, 23, (v) => onChange(v, m))}
+      {/* Sin horas, al menos un minuto. Acepta 90 min sin convertirlos. */}
+      {field("Minutos", m, Number(h) > 0 ? 0 : 1, 1439, (v) => onChange(h, v))}
+    </div>
+  );
+}
+
+const durationOf = (h: string, m: string) => Number(h) * 60 + Number(m);
+const splitDuration = (minutes: number): [string, string] => [String(Math.floor(minutes / 60)), String(minutes % 60)];
+
+// Duración editable que viaja en el form como `hours` decimal.
+function HoursField({ minutes }: { minutes: number }) {
+  const [[h, m], setDuration] = useState(splitDuration(minutes));
+  return (
+    <div>
+      <div className={labelCls}>Tiempo trabajado</div>
+      <DurationFields h={h} m={m} onChange={(nh, nm) => setDuration([nh, nm])} />
+      <input type="hidden" name="hours" value={minutesToHours(durationOf(h, m))} />
+    </div>
+  );
+}
+
 function BlockFormModal({
   start,
   end,
@@ -549,20 +604,67 @@ function BlockFormModal({
     projects: { id: string; name: string }[];
   }[];
   onClose: () => void;
-  onSubmit: (formData: FormData) => void | Promise<void>;
+  onSubmit: (formData: FormData) => Promise<boolean>;
 }) {
-  const [mode, setMode] = useState<"existing" | "new">(tasks.length > 0 ? "existing" : "new");
+  const [mode, setMode] = useState<"existing" | "new">("existing");
   const [clientId, setClientId] = useState("");
   const projects = clients.find((c) => c.id === clientId)?.projects ?? [];
-  const durationH = Math.round(((end.getTime() - start.getTime()) / 3600000) * 100) / 100;
+  const durationMin = Math.round((end.getTime() - start.getTime()) / 60000);
+  // Las abiertas ya vienen con la página; las finalizadas se suman al abrir.
+  const [finished, setFinished] = useState<CalendarTask[] | null>(null);
+  useEffect(() => {
+    let closed = false;
+    myFinishedTasks()
+      .then((r) => !closed && setFinished(r))
+      .catch(() => !closed && setFinished([]));
+    return () => {
+      closed = true;
+    };
+  }, []);
+  const allTasks = useMemo(() => [...tasks, ...(finished ?? [])], [tasks, finished]);
+  const [error, setError] = useState<string | null>(null);
   // Horario editable a mano, al minuto (arrastrar sigue en tramos de 15 min).
+  // Término y duración son dos formas de decir lo mismo: cambiar una ajusta la otra.
   const day = toLocalInput(start).slice(0, 10);
   const [startT, setStartT] = useState(toLocalInput(start).slice(11));
   const [endT, setEndT] = useState(toLocalInput(end).slice(11));
+  const [[durH, durM], setDuration] = useState(splitDuration(durationMin));
+  // Un bloque que ya pasó casi siempre es trabajo hecho; uno futuro, planificación.
+  const [register, setRegister] = useState(end.getTime() <= Date.now());
+
+  function applyDuration(from: string, h: string, m: string) {
+    const s = clockToMinutes(from);
+    const total = durationOf(h, m);
+    if (s === null || !(total > 0)) return;
+    // Pasada la medianoche no hay término válido: queda vacío y el form no se envía.
+    setEndT(s + total < 24 * 60 ? minutesToClock(s + total) : "");
+  }
+  function changeStart(v: string) {
+    setStartT(v);
+    const s = clockToMinutes(v);
+    const e = clockToMinutes(endT);
+    if (s === null) return;
+    if (e !== null && e > s) setDuration(splitDuration(e - s));
+    else applyDuration(v, durH, durM);
+  }
+  function changeEnd(v: string) {
+    setEndT(v);
+    const s = clockToMinutes(startT);
+    const e = clockToMinutes(v);
+    if (s !== null && e !== null && e > s) setDuration(splitDuration(e - s));
+  }
+  const startMin = clockToMinutes(startT);
+  const overflows = startMin !== null && startMin + durationOf(durH, durM) >= 24 * 60;
 
   return (
     <Modal title={googleEvent ? "Cargar reunión de Google" : "Nuevo bloque de horario"} onClose={onClose}>
-      <form action={onSubmit} className="space-y-3">
+      <form
+        action={async (fd) => {
+          setError(null);
+          if (!(await onSubmit(fd))) setError("No se pudo guardar. Revisa que el término sea después del inicio.");
+        }}
+        className="space-y-3"
+      >
         <input type="hidden" name="start" value={googleEvent ? toLocalInput(start) : `${day}T${startT}`} />
         <input type="hidden" name="end" value={googleEvent ? toLocalInput(end) : `${day}T${endT}`} />
         {googleEvent && <input type="hidden" name="googleEventId" value={googleEvent.id} />}
@@ -579,11 +681,23 @@ function BlockFormModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Inicio</label>
-              <input type="time" value={startT} onChange={(e) => setStartT(e.target.value)} required className={inputCls} />
+              <input type="time" value={startT} onChange={(e) => changeStart(e.target.value)} required className={inputCls} />
             </div>
             <div>
               <label className={labelCls}>Término</label>
-              <input type="time" value={endT} onChange={(e) => setEndT(e.target.value)} min={startT} required className={inputCls} />
+              <input type="time" value={endT} onChange={(e) => changeEnd(e.target.value)} min={startT} required className={inputCls} />
+            </div>
+            <div className="col-span-2">
+              <div className={labelCls}>Duración</div>
+              <DurationFields
+                h={durH}
+                m={durM}
+                onChange={(h, m) => {
+                  setDuration([h, m]);
+                  applyDuration(startT, h, m);
+                }}
+              />
+              {overflows && <p className="mt-1 text-xs text-[#d21f3c]">El bloque no puede pasar al día siguiente.</p>}
             </div>
           </div>
         )}
@@ -609,7 +723,7 @@ function BlockFormModal({
         {mode === "existing" ? (
           <div>
             <label className={labelCls}>Tarea</label>
-            <TaskPicker tasks={tasks} />
+            <TaskPicker tasks={allTasks} loading={finished === null} />
           </div>
         ) : (
           <>
@@ -679,34 +793,43 @@ function BlockFormModal({
         )}
 
         {googleEvent ? (
-          <div className="grid grid-cols-[6rem_1fr] gap-3">
-            <div>
-              <label className={labelCls}>Horas</label>
-              <input
-                name="hours"
-                type="number"
-                step="any"
-                min="0.01"
-                defaultValue={durationH}
-                required
-                className={inputCls}
-              />
-            </div>
+          <>
+            <HoursField minutes={durationMin} />
             <div>
               <label className={labelCls}>Nota</label>
               <input name="note" defaultValue={googleEvent.title} className={inputCls} />
             </div>
-          </div>
+          </>
         ) : (
-          <div>
-            <label className={labelCls}>Nota del bloque (opcional)</label>
-            <input name="note" placeholder="Ej. avanzar diseño home" className={inputCls} />
-          </div>
+          <>
+            <div>
+              <label className={labelCls}>Nota del bloque (opcional)</label>
+              <input name="note" placeholder="Ej. avanzar diseño home" className={inputCls} />
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="register"
+                checked={register}
+                onChange={(e) => setRegister(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                Registrar como horas trabajadas
+                <span className="block text-xs text-[#5d6b77]">Sin marcar, el bloque queda solo como planificación.</span>
+              </span>
+            </label>
+          </>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-[#d21f3c]">
+            {error}
+          </p>
         )}
 
         <div className="flex gap-2 pt-1">
           <SubmitButton className="rounded-md bg-[#0bdbcf] px-4 py-2 text-sm font-semibold text-[#081826] hover:bg-[#09c4ba]">
-            {googleEvent ? "Cargar horas" : "Crear bloque"}
+            {googleEvent ? "Cargar horas" : register ? "Crear y registrar horas" : "Crear bloque"}
           </SubmitButton>
           <button
             type="button"
@@ -743,12 +866,12 @@ function ConfirmBlockModal({
   const [timeError, setTimeError] = useState<string | null>(null);
   const hhmm = (d: Date) => toLocalInput(d).slice(11);
   const router = useRouter();
-  const durationH = Math.round(((block.endD.getTime() - block.startD.getTime()) / 3600000) * 100) / 100;
+  const durationMin = Math.round((block.endD.getTime() - block.startD.getTime()) / 60000);
 
   return (
     <Modal title={`${block.request.key} · ${block.request.title}`} onClose={onClose}>
       <div className="mb-3 text-sm text-[#5d6b77]">
-        {fmtTime(block.startD)} – {fmtTime(block.endD)} · {durationH} h
+        {fmtTime(block.startD)} – {fmtTime(block.endD)} · {fmtHours(minutesToHours(durationMin))} h
         {block.note && <div className="mt-1 italic">&ldquo;{block.note}&rdquo;</div>}
       </div>
       <Link
@@ -808,18 +931,7 @@ function ConfirmBlockModal({
         >
           <div className="text-xs font-semibold text-[#5d6b77]">Registrar como horas trabajadas</div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className={labelCls}>Horas</label>
-              <input
-                name="hours"
-                type="number"
-                step="any"
-                min="0.01"
-                defaultValue={durationH}
-                required
-                className={inputCls}
-              />
-            </div>
+            <HoursField minutes={durationMin} />
             <div>
               <label className={labelCls}>Fecha</label>
               <input

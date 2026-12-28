@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { logHours } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
-import { durationToMinutes } from "@/lib/format";
+import { clockToMinutes, durationToMinutes, minutesToClock } from "@/lib/format";
 
 const fieldCls =
   "rounded-lg border border-[#e6e8eb] px-3 py-2 text-sm outline-none focus:border-[#0bdbcf]";
@@ -15,8 +15,6 @@ const MODES = [
 ] as const;
 
 const LAST_MINUTE_OF_DAY = 24 * 60 - 1;
-const clock = (m: number) =>
-  `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 // Carga de horas desde la ficha. Toda carga queda en un bloque del calendario
 // de quien carga (/perfil): siempre se indica el inicio, y el fin se escribe
@@ -27,7 +25,7 @@ export function LogHoursForm({ requestId }: { requestId: string }) {
   const [start, setStart] = useState("");
   const [duration, setDuration] = useState("");
 
-  const startMinutes = start ? Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5)) : null;
+  const startMinutes = clockToMinutes(start);
   const maxMinutes = LAST_MINUTE_OF_DAY - (startMinutes ?? 0);
   const minutes = durationToMinutes(duration, unit);
   const endMinutes = startMinutes !== null && minutes ? startMinutes + minutes : null;
@@ -119,7 +117,7 @@ export function LogHoursForm({ requestId }: { requestId: string }) {
             <p aria-live="polite" className={`text-xs ${endMinutes > LAST_MINUTE_OF_DAY ? "text-[#d21f3c]" : "text-[#6b7280]"}`}>
               {endMinutes > LAST_MINUTE_OF_DAY
                 ? "El bloque no puede pasar al día siguiente."
-                : `Bloque: ${start} a ${clock(endMinutes)}`}
+                : `Bloque: ${start} a ${minutesToClock(endMinutes)}`}
             </p>
           )}
         </>
