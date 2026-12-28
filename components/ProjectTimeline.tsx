@@ -9,6 +9,7 @@ const C = {
   done: "#0e9f6e",
   wait: "#fda565",
   late: "#d21f3c",
+  warranty: "#8b74e8",
 };
 
 // Gantt de solo lectura: lo planificado (gris) contra lo real (verde/teal),
@@ -99,6 +100,7 @@ export function ProjectGantt({
         <Legend color={C.done} label="Finalizada" />
         <Legend color={C.wait} label="Esperando al cliente" />
         <Legend color={C.late} label="Fuera de plazo" />
+        {timeline.warranty && <Legend color={C.warranty} label="Garantía" />}
         <Legend color="#fb693b" label="Hoy" line />
       </div>
       <div className="overflow-x-auto">
@@ -114,10 +116,15 @@ export function ProjectGantt({
             </div>
           </div>
 
-          {timeline.planned && (
-            <Row label="Proyecto" strong sub={timeline.actual ? undefined : "sin tareas aún"}>
-              <div className="absolute top-1.5 h-2 rounded" style={{ ...bar(timeline.planned), background: C.planned }} title={`Planificado: ${shortDate(timeline.planned.start)} → ${shortDate(timeline.planned.end)}`} />
-              {timeline.actual && <ActualBar actual={timeline.actual} plannedEnd={timeline.planned.end} bar={bar} pct={pct} />}
+          {(timeline.planned || timeline.warranty) && (
+            <Row label="Proyecto" strong sub={timeline.tasks.length > 0 ? undefined : "sin tareas aún"}>
+              {timeline.planned && (
+                <div className="absolute top-1.5 h-2 rounded" style={{ ...bar(timeline.planned), background: C.planned }} title={`Planificado: ${shortDate(timeline.planned.start)} → ${shortDate(timeline.planned.end)}`} />
+              )}
+              {timeline.actual && <ActualBar actual={timeline.actual} plannedEnd={timeline.planned?.end ?? null} bar={bar} pct={pct} />}
+              {timeline.warranty && (
+                <div className="absolute top-4 h-3 rounded" style={{ ...bar(timeline.warranty), background: C.warranty }} title={`Garantía: ${shortDate(timeline.warranty.start)} → ${shortDate(timeline.warranty.end)}`} />
+              )}
             </Row>
           )}
 

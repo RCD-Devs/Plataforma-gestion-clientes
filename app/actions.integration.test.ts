@@ -59,6 +59,7 @@ const {
   setUserActive,
   createUser,
   setProjectActive,
+  setProjectCompleted,
   submitRequest,
   setClientActive,
   logHours,
@@ -568,6 +569,37 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
       expect(pu.isActive).toBe(false);
       expect(pu.clientId).toBeNull();
       await prisma.user.delete({ where: { id: portalUser.id } });
+    });
+
+    it("setProjectCompleted: exige permiso, rechaza fecha futura, no cierra tareas y se puede reabrir", async () => {
+      const project = await prisma.project.create({ data: { name: `Proy Comp ${suffix}`, clientId: clientA.id } });
+      const task = await prisma.request.create({
+        data: { key: `COMP-${suffix}`, title: "Pendiente", clientId: clientA.id, status: "POR_HACER", projectId: project.id },
+      });
+      const form = (date: string) => {
+        const fd = new FormData();
+        fd.set("completedAt", date);
+        return fd;
+      };
+      const completedAt = async () => (await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).completedAt;
+
+      currentUser = { ...admin, id: "sin-permisos", capabilities: {}, roleCodes: [], role: "DESARROLLADOR" };
+      await setProjectCompleted(project.id, form("2026-01-15"));
+      expect(await completedAt()).toBeNull();
+
+      currentUser = admin;
+      await expect(setProjectCompleted(project.id, form("2999-01-01"))).rejects.toThrow("error=fecha_completado");
+      expect(await completedAt()).toBeNull();
+
+      await setProjectCompleted(project.id, form("2026-01-15"));
+      expect((await completedAt())?.toISOString().slice(0, 10)).toBe("2026-01-15");
+      expect((await prisma.request.findUniqueOrThrow({ where: { id: task.id } })).status).toBe("POR_HACER");
+
+      await setProjectCompleted(project.id, new FormData());
+      expect(await completedAt()).toBeNull();
+
+      await prisma.request.delete({ where: { id: task.id } });
+      await prisma.project.delete({ where: { id: project.id } });
     });
 
     it("protocolos: la persona del rol recibe el ítem, lo deriva sin requests.assign y la tarea es interna", async () => {

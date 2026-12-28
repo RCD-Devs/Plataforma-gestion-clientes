@@ -1167,6 +1167,29 @@ export async function updateProjectBudget(projectId: string, formData: FormData)
   revalidatePath("/proyectos");
 }
 
+// Marca el proyecto como completado (100%, empieza la garantía) o lo reabre si
+// la fecha viene vacía. No cierra tareas: lo pendiente se sigue trabajando.
+export async function setProjectCompleted(projectId: string, formData: FormData) {
+  const user = await getSessionUser();
+  if (!user) return;
+  const project = await projectForAction(user, projectId, "projects.manage");
+  if (!project) return;
+  const raw = String(formData.get("completedAt") || "");
+  const completedAt = optDate(raw);
+  if (completedAt && (Number.isNaN(completedAt.getTime()) || raw > chileDateKey(new Date()))) {
+    redirect(`/proyectos/${projectId}?error=fecha_completado`);
+  }
+  await prisma.project.update({ where: { id: projectId }, data: { completedAt } });
+  await logAudit({
+    type: completedAt ? "project_completed" : "project_reopened",
+    actorId: user.id,
+    actorEmail: user.email,
+    detail: `projectId=${projectId}${completedAt ? `, fecha=${raw}` : ""}`,
+  });
+  revalidatePath("/proyectos", "layout");
+  revalidatePath("/portal/proyectos", "layout");
+}
+
 // Quién puede tocar una etapa: las propuestas son parte de la cubicación
 // (projects.budget); las adicionales, creadas con el proyecto en curso,
 // las gestiona projects.manage. Antes de confirmar la cubicación toda

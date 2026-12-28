@@ -95,6 +95,9 @@ model Project {
   // Cubicación confirmada: congela lo propuesto. Las etapas que se agreguen
   // después son adicionales y deben quedar dentro de startDate–endDate.
   baselineAt     DateTime?
+  // Proyecto entregado: queda al 100% desde esta fecha aunque sigan entrando
+  // ajustes; desde aquí corre la garantía (projectProgress, lib/projectBudget.ts).
+  completedAt    DateTime?
 
   // Perfil para correr protocolos (docs/funcional-checklist-y-protocolos.md):
   // la plataforma y las tres casillas filtran los ítems por «Aplica a», y

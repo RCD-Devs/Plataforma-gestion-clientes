@@ -71,6 +71,7 @@ export type ProjectTimeline = {
   range: Interval;
   planned: Interval | null;
   actual: Interval | null;
+  warranty: Interval | null;
   stages: TimelineStage[];
   tasks: TimelineTask[];
   clientWaitDays: number;
@@ -82,6 +83,8 @@ const span = (a: Date, b: Date) => Math.round(((b.getTime() - a.getTime()) / DAY
 export function buildProjectTimeline(opts: {
   startDate: Date | null;
   endDate: Date | null;
+  completedAt?: Date | null;
+  warrantyEnd?: Date | null;
   stages: {
     id: string;
     name: string;
@@ -146,11 +149,21 @@ export function buildProjectTimeline(opts: {
     actual: extent(tasks.filter((t) => t.stageId === s.id)),
   }));
   const planned = opts.startDate && opts.endDate ? { start: opts.startDate, end: opts.endDate } : null;
-  const actual = extent(tasks);
+  const { completedAt = null, warrantyEnd = null } = opts;
+  const warranty = completedAt && warrantyEnd ? { start: completedAt, end: warrantyEnd } : null;
+  // Completado, lo real termina en la entrega: lo posterior es garantía.
+  const extentAll = extent(tasks);
+  const actual =
+    completedAt && extentAll
+      ? extentAll.start < completedAt
+        ? { start: extentAll.start, end: completedAt }
+        : null
+      : extentAll;
 
   const dates = [
     now,
     ...(planned ? [planned.start, planned.end] : []),
+    ...(warranty ? [warranty.start, warranty.end] : []),
     ...stages.flatMap((s) => (s.planned ? [s.planned.start, s.planned.end] : [])),
     ...tasks.flatMap((t) => [t.start, t.end]),
   ];
@@ -159,11 +172,12 @@ export function buildProjectTimeline(opts: {
   if (max.getTime() - min.getTime() < DAY) max = new Date(min.getTime() + DAY);
 
   const allDone = tasks.length > 0 && tasks.every((t) => t.done);
-  const realEnd = actual ? (allDone ? actual.end : now) : null;
+  const realEnd = completedAt ?? (actual ? (allDone ? actual.end : now) : null);
   return {
     range: { start: min, end: max },
     planned,
     actual,
+    warranty,
     stages,
     tasks,
     clientWaitDays: unionDays(tasks.flatMap((t) => t.waiting)),

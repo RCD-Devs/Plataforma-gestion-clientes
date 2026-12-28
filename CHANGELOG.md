@@ -4,6 +4,13 @@ Formato libre, en español, agrupado por fecha — no todos los commits, los
 hitos. Para el detalle línea por línea, `git log`. El roadmap completo
 (checklist, decisiones, pendientes) vive en el artifact publicado, no acá.
 
+## 2026-12-28
+
+- **Proyecto completado + garantía**: en la ficha, «Marcar como completado»
+  deja el proyecto al 100% (`Project.completedAt`) y abre 30 días de garantía,
+  que se ven aparte en `/proyectos`, en el Gantt y en el portal. Las tareas que
+  entran después no bajan el avance.
+
 ## 2026-12-22
 
 - **Rediseño de Clientes y Proyectos**: `/clientes` separa a quienes tienen

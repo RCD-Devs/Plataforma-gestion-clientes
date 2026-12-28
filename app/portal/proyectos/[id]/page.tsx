@@ -5,7 +5,7 @@ import { requirePortalUser } from "@/lib/portal";
 import { loadProjectInsights, resolveProjectId } from "@/lib/projectInsights";
 import { budgetStatus } from "@/lib/projectBudget";
 import { DelayComparison, ProjectGantt, StageComparison } from "@/components/ProjectTimeline";
-import { Bar } from "@/components/ui";
+import { Bar, CompletionBadges } from "@/components/ui";
 import { hoursLabel, shortDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -17,15 +17,14 @@ export default async function PortalProyectoPage({ params }: { params: Promise<{
   const insights = await loadProjectInsights(id, { hideInternal: true });
   // Un cliente solo ve proyectos propios (y no archivados).
   if (!insights || insights.project.clientId !== ctx.client.id || insights.project.archivedAt) notFound();
-  const { project, timeline, hoursByRequest, consumedHours, finalCodes } = insights;
+  const { project, progress, timeline, hoursByRequest, consumedHours } = insights;
 
-  const done = project.requests.filter((r) => finalCodes.has(r.status)).length;
   const b = budgetStatus({
     estimatedHours: project.estimatedHours,
     consumedHours,
     startDate: project.startDate,
     endDate: project.endDate,
-    done: project.requests.length > 0 && done === project.requests.length,
+    done: progress.finished,
   });
   const taskHref = (key: string) => `/portal/solicitud/${key}`;
 
@@ -34,7 +33,10 @@ export default async function PortalProyectoPage({ params }: { params: Promise<{
       <Link href="/portal/proyectos" className="text-sm text-[#08a89f] hover:underline">
         ← Proyectos
       </Link>
-      <h1 className="mb-4 mt-2 font-brand text-lg font-semibold">{project.name}</h1>
+      <div className="mb-4 mt-2 flex flex-wrap items-center gap-2">
+        <h1 className="font-brand text-lg font-semibold">{project.name}</h1>
+        <CompletionBadges progress={progress} />
+      </div>
 
       <div className="space-y-6">
         <section className="rounded-2xl border border-[#e4e8ec] bg-white p-5">
@@ -43,10 +45,13 @@ export default async function PortalProyectoPage({ params }: { params: Promise<{
             <div>
               <div className="text-xs text-[#5d6b77]">Avance de tareas</div>
               <div className="mt-1 text-2xl font-semibold">
-                {done} <span className="text-sm font-normal text-[#5d6b77]">de {project.requests.length}</span>
+                {progress.pct}%{" "}
+                <span className="text-sm font-normal text-[#5d6b77]">
+                  {project.completedAt ? "completado" : `${progress.done} de ${progress.total} tareas`}
+                </span>
               </div>
               <div className="mt-2">
-                <Bar pct={project.requests.length ? (done / project.requests.length) * 100 : 0} />
+                <Bar pct={progress.pct} />
               </div>
             </div>
             <div>

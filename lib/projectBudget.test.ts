@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { budgetStatus, daysUntil, stageDateIssue } from "./projectBudget";
+import { budgetStatus, daysUntil, projectProgress, stageDateIssue } from "./projectBudget";
 
 const d = (s: string) => new Date(`${s}T00:00:00`);
 
@@ -60,5 +60,28 @@ describe("daysUntil", () => {
     expect(daysUntil(d("2026-12-22"), now)).toBe(0);
     expect(daysUntil(d("2026-12-23"), now)).toBe(1);
     expect(daysUntil(d("2026-12-16"), now)).toBe(-6);
+  });
+});
+
+describe("projectProgress", () => {
+  const tasks = [
+    { createdAt: d("2026-11-01"), done: true },
+    { createdAt: d("2026-11-10"), done: false },
+    { createdAt: d("2026-12-05"), done: false }, // ajuste posterior a la entrega
+  ];
+  it("sin marcar, el avance sale de las tareas", () => {
+    const p = projectProgress({ completedAt: null, tasks });
+    expect(p).toMatchObject({ finished: false, done: 1, total: 3, pct: 33, warranty: null });
+    expect(projectProgress({ completedAt: null, tasks: [] })).toMatchObject({ finished: false, pct: 0 });
+  });
+  it("completado queda al 100% y lo que entra después es garantía", () => {
+    const p = projectProgress({ completedAt: d("2026-12-01"), tasks, now: d("2026-12-28") });
+    expect(p).toMatchObject({ finished: true, total: 2, pct: 100, open: 2, warrantyTasks: 1 });
+    expect(p.warranty).toEqual({ end: d("2026-12-31"), daysLeft: 3, active: true });
+  });
+  it("la garantía incluye su último día y después se cierra", () => {
+    const at = (now: string) => projectProgress({ completedAt: d("2026-12-01"), tasks, now: d(now) }).warranty?.active;
+    expect(at("2026-12-31")).toBe(true);
+    expect(at("2027-01-01")).toBe(false);
   });
 });
