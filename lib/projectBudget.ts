@@ -8,6 +8,49 @@ const dayNum = (x: Date) => Math.round(Date.UTC(x.getFullYear(), x.getMonth(), x
 // Días de calendario que faltan para una fecha; negativo si ya pasó.
 export const daysUntil = (date: Date, now: Date = new Date()) => dayNum(date) - dayNum(now);
 
+// ponytail: garantía fija para todos; pasar a un campo del proyecto si algún contrato pacta otro plazo.
+export const WARRANTY_DAYS = 30;
+
+export type ProjectProgress = {
+  finished: boolean;
+  done: number;
+  total: number; // sin las tareas de garantía
+  pct: number;
+  open: number; // tareas sin cerrar, incluidas las de garantía
+  warrantyTasks: number; // creadas después de completar el proyecto
+  warranty: { end: Date; daysLeft: number; active: boolean } | null;
+};
+
+// Avance de un proyecto. Marcado como completado queda al 100%, y lo que entra
+// después es garantía: no le baja el avance. Sin marcar, se deduce de las tareas.
+export function projectProgress(opts: {
+  completedAt: Date | null;
+  tasks: { createdAt: Date; done: boolean }[];
+  now?: Date;
+}): ProjectProgress {
+  const { completedAt, tasks } = opts;
+  const now = opts.now ?? new Date();
+  const own = completedAt ? tasks.filter((t) => dayNum(t.createdAt) <= dayNum(completedAt)) : tasks;
+  const done = own.filter((t) => t.done).length;
+  const finished = !!completedAt || (own.length > 0 && done === own.length);
+  let warranty: ProjectProgress["warranty"] = null;
+  if (completedAt) {
+    const end = new Date(completedAt);
+    end.setDate(end.getDate() + WARRANTY_DAYS);
+    const daysLeft = daysUntil(end, now);
+    warranty = { end, daysLeft, active: daysLeft >= 0 };
+  }
+  return {
+    finished,
+    done,
+    total: own.length,
+    pct: finished ? 100 : own.length > 0 ? Math.floor((done / own.length) * 100) : 0,
+    open: tasks.filter((t) => !t.done).length,
+    warrantyTasks: tasks.length - own.length,
+    warranty,
+  };
+}
+
 // Una etapa debe tener inicio <= término y, si el proyecto tiene marco de
 // fechas, quedar completamente dentro de él.
 export function stageDateIssue(
@@ -39,7 +82,7 @@ export function budgetStatus(opts: {
   startDate: Date | null;
   endDate: Date | null;
   now?: Date;
-  done?: boolean; // proyecto sin tareas abiertas: no hay atraso
+  done?: boolean; // proyecto terminado: no hay atraso
 }): BudgetStatus {
   const { estimatedHours, consumedHours, startDate, endDate, done = false } = opts;
   const now = opts.now ?? new Date();

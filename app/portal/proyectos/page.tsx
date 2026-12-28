@@ -4,8 +4,8 @@ import { PortalShell, shellProps } from "@/components/portal/PortalShell";
 import { withSlug } from "@/lib/slug";
 import { requirePortalUser } from "@/lib/portal";
 import { getStatuses } from "@/lib/statuses";
-import { budgetStatus } from "@/lib/projectBudget";
-import { Bar } from "@/components/ui";
+import { budgetStatus, projectProgress } from "@/lib/projectBudget";
+import { Bar, CompletionBadges } from "@/components/ui";
 import { hoursLabel, shortDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export default async function PortalProyectosPage() {
       include: {
         requests: {
           where: { archivedAt: null, deletedAt: null },
-          select: { status: true, internal: true, timeEntries: { select: { hours: true } } },
+          select: { status: true, createdAt: true, internal: true, timeEntries: { select: { hours: true } } },
         },
       },
       orderBy: { name: "asc" },
@@ -39,13 +39,16 @@ export default async function PortalProyectosPage() {
           {projects.map((p) => {
             const consumed = p.requests.reduce((a, r) => a + r.timeEntries.reduce((x, t) => x + t.hours, 0), 0);
             const tasks = p.requests.filter((r) => !r.internal);
-            const done = tasks.filter((r) => finalCodes.has(r.status)).length;
+            const progress = projectProgress({
+              completedAt: p.completedAt,
+              tasks: tasks.map((r) => ({ createdAt: r.createdAt, done: finalCodes.has(r.status) })),
+            });
             const b = budgetStatus({
               estimatedHours: p.estimatedHours,
               consumedHours: consumed,
               startDate: p.startDate,
               endDate: p.endDate,
-              done: tasks.length > 0 && done === tasks.length,
+              done: progress.finished,
             });
             return (
               <Link
@@ -53,15 +56,20 @@ export default async function PortalProyectosPage() {
                 href={`/portal/proyectos/${p.slug ?? withSlug(p.id, p.name)}`}
                 className="rounded-2xl border border-[#e4e8ec] bg-white p-5 hover:border-[#0bdbcf]"
               >
-                <div className="font-semibold">{p.name}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{p.name}</span>
+                  <CompletionBadges progress={progress} />
+                </div>
                 <div className="mt-0.5 text-xs text-[#5d6b77]">
                   {p.startDate && p.endDate ? `${shortDate(p.startDate)} → ${shortDate(p.endDate)}` : "Sin fechas definidas"}
                   {b.lateDays > 0 && <span className="ml-2 font-semibold text-[#d21f3c]">{b.lateDays} d de atraso</span>}
                 </div>
                 <div className="mt-3 text-xs text-[#5d6b77]">
-                  {done} de {tasks.length} tareas finalizadas
+                  {p.completedAt
+                    ? `Entregado el ${shortDate(p.completedAt)}`
+                    : `${progress.done} de ${progress.total} tareas finalizadas`}
                 </div>
-                <Bar pct={tasks.length ? (done / tasks.length) * 100 : 0} />
+                <Bar pct={progress.pct} />
                 {b.hasHours && (
                   <div className="mt-3 text-xs text-[#5d6b77]">
                     Horas: {hoursLabel(consumed)} de {hoursLabel(p.estimatedHours!)}

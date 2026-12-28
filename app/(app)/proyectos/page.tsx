@@ -6,7 +6,7 @@ import { projectHref } from "@/lib/projectInsights";
 import { getSessionUser } from "@/lib/session";
 import { hasAccess, clientScopeWhere } from "@/lib/permissions";
 import { getStatuses } from "@/lib/statuses";
-import { budgetStatus, daysUntil } from "@/lib/projectBudget";
+import { budgetStatus, daysUntil, projectProgress } from "@/lib/projectBudget";
 import { ClientMark } from "@/components/ui";
 import { hoursLabel, shortDate } from "@/lib/format";
 
@@ -18,8 +18,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const relativeDays = (n: number) =>
   n === 0 ? "hoy" : n > 0 ? `en ${plural(n, "día", "días")}` : `hace ${plural(-n, "día", "días")}`;
 
-type State = "rojo" | "limite" | "curso" | "nuevo" | "finalizado";
-const RANK: Record<State, number> = { rojo: 0, limite: 1, curso: 2, nuevo: 3, finalizado: 4 };
+type State = "rojo" | "limite" | "curso" | "nuevo" | "garantia" | "finalizado";
+const RANK: Record<State, number> = { rojo: 0, limite: 1, curso: 2, nuevo: 3, garantia: 4, finalizado: 5 };
 
 type ProjectCard = {
   id: string;
@@ -30,6 +30,9 @@ type ProjectCard = {
   alert: string | null; // qué pasa, en palabras (solo rojo y límite)
   done: number;
   total: number;
+  pct: number;
+  open: number;
+  warrantyEnd: Date | null; // solo mientras corre
   consumed: number;
   estimated: number | null;
   overHours: boolean;
@@ -62,7 +65,7 @@ export default async function ProyectosPage({
         client: { select: { id: true, name: true, slug: true, color: true } },
         requests: {
           where: { archivedAt: null, deletedAt: null },
-          select: { status: true, timeEntries: { select: { hours: true } } },
+          select: { status: true, createdAt: true, timeEntries: { select: { hours: true } } },
         },
       },
       orderBy: [{ client: { name: "asc" } }, { name: "asc" }],
@@ -76,9 +79,10 @@ export default async function ProyectosPage({
     .filter((p) => !term || `${p.name} ${p.client.name}`.toLowerCase().includes(term))
     .map((p) => {
       const consumed = p.requests.reduce((a, r) => a + r.timeEntries.reduce((x, t) => x + t.hours, 0), 0);
-      const total = p.requests.length;
-      const done = p.requests.filter((r) => finalCodes.has(r.status)).length;
-      const finished = total > 0 && done === total;
+      const { finished, done, total, pct, open, warranty } = projectProgress({
+        completedAt: p.completedAt,
+        tasks: p.requests.map((r) => ({ createdAt: r.createdAt, done: finalCodes.has(r.status) })),
+      });
       const b = budgetStatus({
         estimatedHours: p.estimatedHours,
         consumedHours: consumed,
@@ -87,7 +91,9 @@ export default async function ProyectosPage({
         done: finished,
       });
       const state: State = finished
-        ? "finalizado"
+        ? warranty?.active
+          ? "garantia"
+          : "finalizado"
         : b.redHours > 0 || b.lateDays > 0
           ? "rojo"
           : b.hasHours && b.pctUsed >= 80
@@ -118,6 +124,9 @@ export default async function ProyectosPage({
         alert,
         done,
         total,
+        pct,
+        open,
+        warrantyEnd: warranty?.active ? warranty.end : null,
         consumed,
         estimated: b.hasHours ? p.estimatedHours : null,
         overHours: b.redHours > 0,
@@ -129,6 +138,7 @@ export default async function ProyectosPage({
 
   const attention = cards.filter((c) => c.alert);
   const running = cards.filter((c) => c.state === "curso" || c.state === "nuevo");
+  const inWarranty = cards.filter((c) => c.state === "garantia");
   const finished = cards.filter((c) => c.state === "finalizado");
   const finishedShown = showAllFinished || term ? finished : finished.slice(0, FINISHED_PREVIEW);
 
@@ -154,6 +164,7 @@ export default async function ProyectosPage({
                   {plural(attention.length, "requiere atención", "requieren atención")}
                 </span>
               )}
+              {inWarranty.length > 0 && <span>{inWarranty.length} en garantía</span>}
               <span>{plural(finished.length, "finalizado", "finalizados")}</span>
             </p>
           </div>
@@ -217,6 +228,9 @@ export default async function ProyectosPage({
               </Section>
               <Section title="En marcha" hint="Sin alertas de plazo ni de horas" items={running}>
                 <CardGrid items={running} canPlan={canPlan} />
+              </Section>
+              <Section title="En garantía" hint="Completados, con ajustes de garantía hasta la fecha indicada" items={inWarranty}>
+                <CardGrid items={inWarranty} canPlan={canPlan} />
               </Section>
               <Section title="Finalizados" hint={`${finished.length} en total`} items={finished}>
                 <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))]">
@@ -313,8 +327,6 @@ function Who({ project: p, soft }: { project: ProjectCard; soft?: boolean }) {
   );
 }
 
-const pctDone = (p: ProjectCard) => (p.total > 0 ? Math.floor((p.done / p.total) * 100) : 0);
-
 function Card({ project: p, canPlan }: { project: ProjectCard; canPlan: boolean }) {
   return (
     <Link href={p.href} className={CARD}>
@@ -332,13 +344,13 @@ function Card({ project: p, canPlan }: { project: ProjectCard; canPlan: boolean 
         ) : (
           <>
             <p className="mt-[18px] flex items-baseline gap-2">
-              <span className="text-[32px] font-semibold leading-8 tracking-[-0.8px]">{pctDone(p)}%</span>
+              <span className="text-[32px] font-semibold leading-8 tracking-[-0.8px]">{p.pct}%</span>
               <span className="text-[13px] text-[#56616d]">
-                {p.total > 0 ? `${p.done} de ${plural(p.total, "tarea", "tareas")}` : "sin tareas aún"}
+                {p.warrantyEnd ? "completado" : p.total > 0 ? `${p.done} de ${plural(p.total, "tarea", "tareas")}` : "sin tareas aún"}
               </span>
             </p>
             <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-[3px] bg-[#e9edf0]">
-              <div className="h-full rounded-[3px] bg-[#64d8ce]" style={{ width: `${pctDone(p)}%` }} />
+              <div className="h-full rounded-[3px] bg-[#64d8ce]" style={{ width: `${p.pct}%` }} />
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-3">
               <Fact
@@ -347,12 +359,21 @@ function Card({ project: p, canPlan }: { project: ProjectCard; canPlan: boolean 
                 hint={p.estimated != null ? `de ${hoursLabel(p.estimated)}` : "sin cubicar"}
                 bad={p.overHours}
               />
-              <Fact
-                label="Entrega"
-                value={p.endDate ? shortDate(p.endDate) : "Sin fecha"}
-                hint={p.endDate ? relativeDays(daysUntil(p.endDate)) : undefined}
-                bad={p.late}
-              />
+              {p.warrantyEnd ? (
+                <Fact
+                  label="Garantía hasta"
+                  value={shortDate(p.warrantyEnd)}
+                  hint={relativeDays(daysUntil(p.warrantyEnd))}
+                  bad={false}
+                />
+              ) : (
+                <Fact
+                  label="Entrega"
+                  value={p.endDate ? shortDate(p.endDate) : "Sin fecha"}
+                  hint={p.endDate ? relativeDays(daysUntil(p.endDate)) : undefined}
+                  bad={p.late}
+                />
+              )}
             </dl>
           </>
         )}
@@ -365,6 +386,11 @@ function Card({ project: p, canPlan }: { project: ProjectCard; canPlan: boolean 
         >
           <AlertIcon />
           {p.alert}
+        </p>
+      )}
+      {p.warrantyEnd && (
+        <p className="bg-[#efe9ff] px-4 py-2.5 text-[13px] font-semibold text-[#5b3fd0]">
+          + Garantía{p.open > 0 && `: ${plural(p.open, "tarea abierta", "tareas abiertas")}`}
         </p>
       )}
     </Link>
@@ -407,12 +433,14 @@ const TAGS: Record<State, string> = {
   limite: "bg-[#fdf0dc] text-[#8a5200]",
   curso: "bg-[#e3f6f4] text-[#1d7068]",
   nuevo: "bg-[#eef1f4] text-[#56616d]",
+  garantia: "bg-[#efe9ff] text-[#5b3fd0]",
   finalizado: "",
 };
 
 function ClientPanel({ items, canCreate, openFinished }: { items: ProjectCard[]; canCreate: boolean; openFinished: boolean }) {
   const { client } = items[0];
-  const active = items.filter((p) => p.state !== "finalizado");
+  const listed = items.filter((p) => p.state !== "finalizado");
+  const activeCount = listed.filter((p) => p.state !== "garantia").length;
   const finished = items.filter((p) => p.state === "finalizado");
   const hours = (list: ProjectCard[]) => hoursLabel(list.reduce((a, p) => a + p.consumed, 0));
   return (
@@ -422,7 +450,7 @@ function ClientPanel({ items, canCreate, openFinished }: { items: ProjectCard[];
         <div className="min-w-0">
           <h2 className="text-base font-semibold leading-5 [overflow-wrap:anywhere]">{client.name}</h2>
           <p className="text-[13px] text-[#56616d]">
-            {plural(active.length, "activo", "activos")}, {hours(items)} en total
+            {plural(activeCount, "activo", "activos")}, {hours(items)} en total
           </p>
         </div>
         {canCreate && (
@@ -436,13 +464,13 @@ function ClientPanel({ items, canCreate, openFinished }: { items: ProjectCard[];
         )}
       </div>
 
-      {active.map((p) => (
+      {listed.map((p) => (
         <Link
           key={p.id}
           href={p.href}
           className="grid grid-cols-[52px_1fr] items-center gap-x-3 gap-y-2 border-t border-[#e1e6ea] px-4 py-3 hover:bg-[#f8fafb] sm:grid-cols-[52px_1fr_auto]"
         >
-          <span className="text-xl font-semibold tracking-[-0.4px]">{p.total > 0 ? `${pctDone(p)}%` : "–"}</span>
+          <span className="text-xl font-semibold tracking-[-0.4px]">{p.total > 0 || p.warrantyEnd ? `${p.pct}%` : "–"}</span>
           <span className="min-w-0">
             <span className="block text-sm font-semibold [overflow-wrap:anywhere]">{p.name}</span>
             <span className="block text-xs text-[#56616d]">
@@ -456,7 +484,9 @@ function ClientPanel({ items, canCreate, openFinished }: { items: ProjectCard[];
           <span
             className={`col-start-2 justify-self-start rounded-md px-2 py-0.5 text-xs font-semibold sm:col-start-3 sm:max-w-[190px] ${TAGS[p.state]}`}
           >
-            {p.alert ?? (p.state === "nuevo" ? "Por comenzar" : "En curso")}
+            {p.warrantyEnd
+              ? `Garantía hasta ${shortDate(p.warrantyEnd)}`
+              : (p.alert ?? (p.state === "nuevo" ? "Por comenzar" : "En curso"))}
           </span>
         </Link>
       ))}

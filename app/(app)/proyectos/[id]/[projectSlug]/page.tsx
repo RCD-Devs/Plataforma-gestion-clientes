@@ -3,7 +3,7 @@ import { projectParam } from "@/lib/requestFilters";
 import { notFound, redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/session";
 import { canOnClient } from "@/lib/permissions";
-import { budgetStatus } from "@/lib/projectBudget";
+import { budgetStatus, WARRANTY_DAYS } from "@/lib/projectBudget";
 import { loadProjectInsights, resolveProjectPath } from "@/lib/projectInsights";
 import { DelayComparison, ProjectGantt, StageComparison } from "@/components/ProjectTimeline";
 import {
@@ -12,15 +12,16 @@ import {
   deleteStage,
   saveStage,
   saveStageAllocations,
+  setProjectCompleted,
   setRequestStage,
   updateProjectBudget,
 } from "@/app/actions";
 import { prisma } from "@/lib/db";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Bar } from "@/components/ui";
+import { Bar, CompletionBadges } from "@/components/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hoursLabel, shortDate } from "@/lib/format";
-import { toDateInput } from "@/lib/dates";
+import { chileDateKey, toDateInput } from "@/lib/dates";
 import { ProjectProtocols } from "@/components/protocols/ProjectProtocols";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ const ERRORS: Record<string, string> = {
   fuera_marco: "La etapa debe quedar dentro del marco de fechas del proyecto (inicio y término de la cubicación).",
   etapas_fuera: "Hay etapas fuera de esas fechas: ajústalas antes de cambiar el marco del proyecto.",
   fechas_requeridas: "Con el proyecto en curso, la etapa adicional necesita fecha de inicio y de término.",
+  fecha_completado: "La fecha en que se completó el proyecto no puede ser futura.",
   cubicacion_vacia: "Carga horas estimadas o fechas antes de confirmar la cubicación.",
 };
 
@@ -58,7 +60,7 @@ export default async function ProyectoPage({
 
   const insights = await loadProjectInsights(id);
   if (!insights) notFound();
-  const { project, timeline, finalCodes, hoursByRequest } = insights;
+  const { project, progress, timeline, finalCodes, hoursByRequest } = insights;
   const can = (a: "projects.view" | "projects.manage" | "projects.budget") =>
     canOnClient(user.capabilities, a, user.id, project.client, user.ownClientIds);
   if (!can("projects.view")) redirect("/mi-espacio");
@@ -67,13 +69,12 @@ export default async function ProyectoPage({
 
   const hoursOf = (r: (typeof project.requests)[number]) => r.timeEntries.reduce((a, t) => a + t.hours, 0);
   const consumed = project.requests.reduce((a, r) => a + hoursOf(r), 0);
-  const allDone = project.requests.length > 0 && project.requests.every((r) => finalCodes.has(r.status));
   const b = budgetStatus({
     estimatedHours: project.estimatedHours,
     consumedHours: consumed,
     startDate: project.startDate,
     endDate: project.endDate,
-    done: allDone,
+    done: progress.finished,
   });
   const [allocations, teamUsers] = await Promise.all([
     prisma.stageAllocation.findMany({ where: { stage: { projectId: project.id } } }),
@@ -85,6 +86,8 @@ export default async function ProyectoPage({
   ]);
   const noStage = project.requests.filter((r) => !r.stageId);
   const proposedHours = project.stages.filter((s) => !s.isAdditional).reduce((a, s) => a + (s.estimatedHours ?? 0), 0);
+  const today = chileDateKey(new Date());
+  const launch = project.launchDate ? toDateInput(project.launchDate) : today;
   const frameMin = project.startDate ? toDateInput(project.startDate) : undefined;
   const frameMax = project.endDate ? toDateInput(project.endDate) : undefined;
 
@@ -94,7 +97,10 @@ export default async function ProyectoPage({
         <Link href="/proyectos" className="text-xs text-[#5d6b77] hover:underline">
           ← Proyectos
         </Link>
-        <h1 className="mt-1 font-brand text-base font-semibold">{project.name}</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h1 className="font-brand text-base font-semibold">{project.name}</h1>
+          <CompletionBadges progress={progress} />
+        </div>
         <p className="text-xs text-[#5d6b77]">
           {project.client.name} ·{" "}
           <Link href={`/tablero?proyecto=${projectParam(project, project.client)}`} className="font-semibold text-[#08a89f] hover:underline">
@@ -113,6 +119,54 @@ export default async function ProyectoPage({
           <div className="rounded-lg border border-[#fda565] bg-[#feede6] px-3 py-2 text-sm text-[#9a4a1e]">
             {ERRORS[error]}
           </div>
+        )}
+
+        {(project.completedAt || canManage) && (
+          <section className="rounded-xl border border-[#e4e8ec] bg-white p-5">
+            <h2 className="mb-1 text-sm font-semibold">Finalización y garantía</h2>
+            {project.completedAt && progress.warranty ? (
+              <>
+                <p className="text-sm text-[#5d6b77]">
+                  Completado el {shortDate(project.completedAt)}. Garantía{" "}
+                  {progress.warranty.active ? "hasta el" : "terminada el"} {shortDate(progress.warranty.end)}
+                  {progress.warrantyTasks > 0 &&
+                    ` · ${progress.warrantyTasks} tarea${progress.warrantyTasks === 1 ? "" : "s"} de garantía`}
+                  {progress.open > 0 && ` · ${progress.open} sin cerrar`}.
+                </p>
+                {canManage && (
+                  <form action={setProjectCompleted.bind(null, project.id)} className="mt-3">
+                    <SubmitButton className="rounded-md border border-[#e4e8ec] bg-white px-3 py-1.5 text-xs font-semibold text-[#5d6b77] hover:bg-[#f8fafb]">
+                      Reabrir proyecto
+                    </SubmitButton>
+                  </form>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="mb-3 text-xs text-[#5d6b77]">
+                  Al completarlo queda al 100% y empiezan {WARRANTY_DAYS} días de garantía. Las tareas que entren
+                  después cuentan como garantía y no bajan el avance.
+                  {progress.open > 0 &&
+                    ` Hay ${progress.open} tarea${progress.open === 1 ? "" : "s"} sin cerrar: seguirán abiertas.`}
+                </p>
+                <form action={setProjectCompleted.bind(null, project.id)} className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label htmlFor="completedAt" className={labelCls}>Fecha de entrega o lanzamiento</label>
+                    <input
+                      id="completedAt"
+                      name="completedAt"
+                      type="date"
+                      required
+                      max={today}
+                      defaultValue={launch < today ? launch : today}
+                      className={inputCls}
+                    />
+                  </div>
+                  <SubmitButton className={btnCls}>Marcar como completado</SubmitButton>
+                </form>
+              </>
+            )}
+          </section>
         )}
 
         <section className="rounded-xl border border-[#e4e8ec] bg-white p-5">

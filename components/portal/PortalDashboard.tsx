@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { cycleGrants, getHoursSummaries } from "@/lib/hoursLedger";
 import { getStatuses } from "@/lib/statuses";
 import { avatarSrc, Avatar, Bar } from "@/components/ui";
-import { hoursLabel, longDate } from "@/lib/format";
+import { projectProgress } from "@/lib/projectBudget";
+import { hoursLabel, longDate, shortDate } from "@/lib/format";
 import { BreakdownTabs, DonutChart, MonthBars } from "@/components/Charts";
 import { toSlices, OTHER_COLOR, type Slice } from "@/lib/chartSlices";
 
@@ -56,7 +57,7 @@ export async function PortalDashboard({ client }: { client: Client }) {
     }),
     prisma.project.findMany({
       where: { clientId: client.id },
-      include: { requests: { where: { archivedAt: null, deletedAt: null, internal: false }, select: { status: true } } },
+      include: { requests: { where: { archivedAt: null, deletedAt: null, internal: false }, select: { status: true, createdAt: true } } },
       orderBy: { createdAt: "asc" },
     }),
     prisma.request.groupBy({
@@ -248,7 +249,10 @@ export async function PortalDashboard({ client }: { client: Client }) {
               </h3>
               <ul className="space-y-3">
                 {activeProjects.map((p) => {
-                  const pDone = p.requests.filter((r) => finalCodes.has(r.status)).length;
+                  const progress = projectProgress({
+                    completedAt: p.completedAt,
+                    tasks: p.requests.map((r) => ({ createdAt: r.createdAt, done: finalCodes.has(r.status) })),
+                  });
                   return (
                     <li key={p.id} className="text-sm">
                       <div className="mb-1 flex justify-between">
@@ -256,10 +260,14 @@ export async function PortalDashboard({ client }: { client: Client }) {
                           {p.name}
                         </Link>
                         <span className="text-xs text-[#5d6b77]">
-                          {pDone} de {p.requests.length} tareas
+                          {progress.warranty?.active
+                            ? `Completado + garantía hasta el ${shortDate(progress.warranty.end)}`
+                            : p.completedAt
+                              ? "Completado"
+                              : `${progress.done} de ${progress.total} tareas`}
                         </span>
                       </div>
-                      <Bar pct={p.requests.length ? (pDone / p.requests.length) * 100 : 0} />
+                      <Bar pct={progress.pct} />
                     </li>
                   );
                 })}

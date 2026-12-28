@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PRIORITY_MAP } from "@/lib/constants";
-import { initials } from "@/lib/format";
+import { initials, shortDate } from "@/lib/format";
+import type { ProjectProgress } from "@/lib/projectBudget";
 
 // Ojo: este archivo lo importan componentes de cliente (Board, Nav…), así
 // que no puede importar nada que toque la BD (lib/db) — eso metía Prisma
@@ -115,5 +116,20 @@ export function Bar({ pct, color = "#08a89f" }: { pct: number; color?: string })
         className="h-full rounded-full"
       />
     </div>
+  );
+}
+
+// «Completado 100%» y, mientras corre, la garantía como tramo aparte.
+export function CompletionBadges({ progress }: { progress: ProjectProgress }) {
+  if (!progress.finished) return null;
+  return (
+    <>
+      <span className="rounded-md bg-[#e3f6f4] px-2 py-0.5 text-xs font-semibold text-[#1d7068]">Completado 100%</span>
+      {progress.warranty?.active && (
+        <span className="rounded-md bg-[#efe9ff] px-2 py-0.5 text-xs font-semibold text-[#5b3fd0]">
+          + Garantía hasta el {shortDate(progress.warranty.end)}
+        </span>
+      )}
+    </>
   );
 }

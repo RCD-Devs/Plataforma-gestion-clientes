@@ -1,6 +1,7 @@
 import { prisma } from "./db";
 import { getStatuses } from "./statuses";
 import { buildProjectTimeline } from "./projectTimeline";
+import { projectProgress } from "./projectBudget";
 import { idFromSlug, withSlug } from "./slug";
 
 // URL de un proyecto: /proyectos/{cliente}/{proyecto}, cada segmento con su
@@ -71,9 +72,15 @@ export async function loadProjectInsights(projectId: string, opts: { hideInterna
     project.requests.map((r) => [r.id, r.timeEntries.reduce((a, t) => a + t.hours, 0)]),
   );
   const requests = opts.hideInternal ? project.requests.filter((r) => !r.internal) : project.requests;
+  const progress = projectProgress({
+    completedAt: project.completedAt,
+    tasks: requests.map((r) => ({ createdAt: r.createdAt, done: finalCodes.has(r.status) })),
+  });
   const timeline = buildProjectTimeline({
     startDate: project.startDate,
     endDate: project.endDate,
+    completedAt: project.completedAt,
+    warrantyEnd: progress.warranty?.end,
     stages: project.stages,
     requests: requests.map((r) => ({
       id: r.id,
@@ -91,6 +98,7 @@ export async function loadProjectInsights(projectId: string, opts: { hideInterna
 
   return {
     project: { ...project, requests },
+    progress,
     timeline,
     finalCodes,
     hoursByRequest,

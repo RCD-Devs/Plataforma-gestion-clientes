@@ -68,4 +68,24 @@ describe("buildProjectTimeline", () => {
     expect(t.lateDays).toBe(5); // terminó el 05/10, plan 30/09
     expect(t.stages[0].actual?.end).toEqual(d("2026-10-05"));
   });
+
+  it("completado: lo real y el atraso se cortan en la entrega y la garantía va aparte", () => {
+    const t = buildProjectTimeline({
+      startDate: d("2026-09-01"),
+      endDate: d("2026-09-30"),
+      completedAt: d("2026-10-02"),
+      warrantyEnd: d("2026-11-01"),
+      stages: [],
+      requests: [
+        { id: "r1", key: "REQ-1", title: "Ajuste", createdAt: d("2026-09-05"), finalizedAt: null, status: "DESARROLLO", stageId: null, changes: [] },
+      ],
+      waitCodes: WAIT,
+      finalCodes: new Set(["FIN"]),
+      now: d("2026-10-20"),
+    });
+    expect(t.actual?.end).toEqual(d("2026-10-02"));
+    expect(t.lateDays).toBe(2);
+    expect(t.warranty).toEqual({ start: d("2026-10-02"), end: d("2026-11-01") });
+    expect(t.range.end).toEqual(d("2026-11-01"));
+  });
 });
