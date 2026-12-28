@@ -18,7 +18,7 @@ export function FileInput({
     <input
       type="file"
       name="file"
-      accept=".pdf,.png,.jpg,.jpeg,.gif"
+      accept=".pdf,.png,.jpg,.jpeg,.gif,.docx"
       multiple={multiple}
       required={required}
       className={className}

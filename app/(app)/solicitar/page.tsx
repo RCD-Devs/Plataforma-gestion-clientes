@@ -175,7 +175,7 @@ export default async function SolicitarPage({
             </Field>
           </div>
 
-          <Field label="Archivos adjuntos" hint={`PDF, PNG, JPG o GIF · hasta ${MAX_FILE_SIZE_MB} MB en total`}>
+          <Field label="Archivos adjuntos" hint={`PDF, DOCX, PNG, JPG o GIF · hasta ${MAX_FILE_SIZE_MB} MB en total`}>
             <FileInput
               multiple
               className="w-full text-sm text-[#6b7280] file:mr-3 file:rounded-lg file:border-0 file:bg-[#e0fbf9] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#065f5a]"

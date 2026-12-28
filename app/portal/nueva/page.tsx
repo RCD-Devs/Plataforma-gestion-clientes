@@ -84,7 +84,7 @@ export default async function NuevaSolicitudPage({
               <input name="dueDate" type="date" className={inputCls} />
             </Field>
           </div>
-          <Field label={`Archivo adjunto (PDF, PNG, JPG · hasta ${MAX_FILE_SIZE_MB} MB)`}>
+          <Field label={`Archivo adjunto (PDF, DOCX, PNG, JPG · hasta ${MAX_FILE_SIZE_MB} MB)`}>
             <FileInput
               className="w-full text-sm text-[#5d6b77] file:mr-3 file:rounded-lg file:border-0 file:bg-[#e0fbf9] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#065f5a]"
             />

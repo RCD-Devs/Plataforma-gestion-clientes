@@ -4,7 +4,7 @@
 export { MAX_FILE_SIZE_BYTES } from "./constants";
 
 type FileSignature = {
-  kind: "pdf" | "png";
+  kind: "pdf" | "png" | "docx";
   ext: string;
   contentType: string;
   match: (buf: Buffer) => boolean;
@@ -40,6 +40,18 @@ const SIGNATURES: FileSignature[] = [
       const s = buf.subarray(0, 6).toString("latin1");
       return s === "GIF87a" || s === "GIF89a";
     },
+  },
+  {
+    kind: "docx",
+    ext: ".docx",
+    contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    // Un .docx es un ZIP: los nombres de sus partes van sin comprimir. Así se
+    // distingue de un .zip/.xlsx cualquiera, y se rechaza si trae macros (.docm).
+    match: (buf) =>
+      buf.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])) &&
+      buf.includes("[Content_Types].xml") &&
+      /word\/document\d*\.xml/.test(buf.toString("latin1")) &&
+      !buf.includes("vbaProject.bin"),
   },
 ];
 
