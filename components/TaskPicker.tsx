@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { slugify } from "@/lib/slug";
 
-export type PickerTask = { id: string; key: string; title: string; clientName: string };
+export type PickerTask = { id: string; key: string; title: string; clientName: string; done?: boolean };
 
 const MAX_TASK_OPTIONS = 6;
 const inputCls = "w-full rounded-lg border border-[#e4e8ec] px-3 py-2 text-sm outline-none focus:border-[#0bdbcf]";
@@ -17,6 +17,7 @@ const inputCls = "w-full rounded-lg border border-[#e4e8ec] px-3 py-2 text-sm ou
 export function TaskPicker({
   tasks,
   search,
+  loading = false,
   name = "requestId",
   required = true,
   autoFocus = true,
@@ -25,6 +26,7 @@ export function TaskPicker({
 }: {
   tasks?: PickerTask[];
   search?: (q: string) => Promise<PickerTask[]>;
+  loading?: boolean; // `tasks` todavía se está completando
   name?: string;
   required?: boolean;
   autoFocus?: boolean;
@@ -79,6 +81,7 @@ export function TaskPicker({
           <div className="truncate font-semibold">{picked.title}</div>
           <div className="truncate text-xs text-[#5d6b77]">
             {picked.key} · {picked.clientName}
+            {picked.done && " · Finalizada"}
           </div>
         </div>
         <button
@@ -155,11 +158,12 @@ export function TaskPicker({
               <div className="truncate text-sm">{t.title}</div>
               <div className="truncate text-xs text-[#5d6b77]">
                 {t.key} · {t.clientName}
+                {t.done && " · Finalizada"}
               </div>
             </li>
           ))}
           {matches.length === 0 && (
-            <li className="px-3 py-2 text-xs text-[#6b7280]">Sin resultados para “{query}”.</li>
+            <li className="px-3 py-2 text-xs text-[#6b7280]">{loading ? "Buscando…" : `Sin resultados para “${query}”.`}</li>
           )}
         </ul>
       )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { durationToMinutes } from "./format";
+import { clockToMinutes, durationToMinutes, minutesToClock, minutesToHours } from "./format";
 
 describe("durationToMinutes", () => {
   it("convierte minutos y horas a minutos enteros", () => {
@@ -20,5 +20,16 @@ describe("durationToMinutes", () => {
     }
     expect(durationToMinutes("0.1", "min")).toBeNull(); // redondea a 0
     expect(durationToMinutes("5", "dias")).toBeNull();
+  });
+});
+
+describe("minutos de reloj y horas decimales", () => {
+  it("van y vuelven entre HH:mm y minutos", () => {
+    expect(clockToMinutes("09:16")).toBe(556);
+    expect(clockToMinutes("")).toBeNull();
+    expect(minutesToClock(556)).toBe("09:16");
+  });
+  it("guarda los minutos como horas con 2 decimales", () => {
+    expect([15, 16, 45, 90].map(minutesToHours)).toEqual([0.25, 0.27, 0.75, 1.5]);
   });
 });

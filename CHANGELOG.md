@@ -6,6 +6,9 @@ hitos. Para el detalle línea por línea, `git log`. El roadmap completo
 
 ## 2026-12-28
 
+- **Calendario personal**: el buscador de tareas incluye las finalizadas; al
+  crear un bloque se escribe la duración en horas y minutos y se puede
+  registrar como horas trabajadas en el mismo paso.
 - **Título editable desde los listados**: un lápiz junto al título en Tablero,
   Solicitudes y Mi espacio lo cambia sin entrar a la tarea; queda en su historial.
 - **Proyecto completado + garantía**: en la ficha, «Marcar como completado»

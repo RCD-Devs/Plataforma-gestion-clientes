@@ -70,6 +70,8 @@ const {
   updateRequestDetails,
   renameRequest,
   updateScheduleBlock,
+  createScheduleBlock,
+  myFinishedTasks,
   createSubtask,
   deriveRunItem,
 } = await import(
@@ -626,6 +628,43 @@ describe.skipIf(!process.env.RUN_DB_TESTS)(
 
       await prisma.activity.deleteMany({ where: { requestId: task.id } });
       await prisma.request.delete({ where: { id: task.id } });
+    });
+
+    it("calendario: ofrece mis finalizadas y registra las horas al crear el bloque si se pide", async () => {
+      const mk = (key: string, data: object) =>
+        prisma.request.create({ data: { key: `${key}-${suffix}`, title: key, clientId: clientA.id, status: "FINALIZADA", ...data } });
+      const mine = await mk("CALM", { assigneeId: admin.id });
+      const open = await mk("CALO", { assigneeId: admin.id, status: "POR_HACER" });
+      const archived = await mk("CALA", { assigneeId: admin.id, archivedAt: new Date() });
+      const others = await mk("CALX", {});
+      const ids = [mine.id, open.id, archived.id, others.id];
+
+      currentUser = admin;
+      expect((await myFinishedTasks()).filter((t) => ids.includes(t.id)).map((t) => t.id)).toEqual([mine.id]);
+      currentUser = CLIENTE_FIXTURE;
+      expect(await myFinishedTasks()).toEqual([]);
+
+      currentUser = admin;
+      const form = (start: string, end: string, register: boolean) => {
+        const fd = new FormData();
+        fd.set("requestId", mine.id);
+        fd.set("start", start);
+        fd.set("end", end);
+        if (register) fd.set("register", "on");
+        return fd;
+      };
+      expect((await createScheduleBlock(form("2026-10-05T09:00", "2026-10-05T09:16", true))).ok).toBe(true);
+      expect((await createScheduleBlock(form("2026-10-05T10:00", "2026-10-05T11:00", false))).ok).toBe(true);
+      const blocks = await prisma.scheduleBlock.findMany({ where: { requestId: mine.id }, orderBy: { start: "asc" } });
+      const entries = await prisma.timeEntry.findMany({ where: { requestId: mine.id } });
+      expect(entries.map((e) => e.hours)).toEqual([0.27]);
+      expect(blocks.map((b) => b.timeEntryId)).toEqual([entries[0].id, null]);
+      expect((await prisma.request.findUniqueOrThrow({ where: { id: mine.id } })).status).toBe("FINALIZADA");
+
+      await prisma.scheduleBlock.deleteMany({ where: { requestId: { in: ids } } });
+      await prisma.timeEntry.deleteMany({ where: { requestId: { in: ids } } });
+      await prisma.activity.deleteMany({ where: { requestId: { in: ids } } });
+      await prisma.request.deleteMany({ where: { id: { in: ids } } });
     });
 
     it("protocolos: la persona del rol recibe el ítem, lo deriva sin requests.assign y la tarea es interna", async () => {

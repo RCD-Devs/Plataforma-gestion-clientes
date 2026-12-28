@@ -52,3 +52,11 @@ export function durationToMinutes(value: string, unit: string): number | null {
   const minutes = Math.round(unit === "min" ? n : n * 60);
   return minutes >= 1 && minutes < 24 * 60 ? minutes : null;
 }
+
+// "HH:mm" ↔ minutos desde medianoche.
+export const clockToMinutes = (t: string) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);
+export const minutesToClock = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+// Las horas se guardan en decimal con 2 cifras: 16 min = 0,27 h.
+export const minutesToHours = (m: number) => Math.round((m / 60) * 100) / 100;
