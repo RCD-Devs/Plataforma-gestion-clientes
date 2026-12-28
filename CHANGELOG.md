@@ -6,6 +6,8 @@ hitos. Para el detalle línea por línea, `git log`. El roadmap completo
 
 ## 2026-12-28
 
+- **Título editable desde los listados**: un lápiz junto al título en Tablero,
+  Solicitudes y Mi espacio lo cambia sin entrar a la tarea; queda en su historial.
 - **Proyecto completado + garantía**: en la ficha, «Marcar como completado»
   deja el proyecto al 100% (`Project.completedAt`) y abre 30 días de garantía,
   que se ven aparte en `/proyectos`, en el Gantt y en el portal. Las tareas que

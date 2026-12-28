@@ -13,6 +13,7 @@ import { hoursLabel, relative, shortDate } from "@/lib/format";
 import { dueInfo } from "@/lib/dates";
 import { getUnreadRequestIds } from "@/lib/commentReads";
 import { getPendingNudge } from "@/lib/nudges";
+import { EditableTitle } from "@/components/EditableTitle";
 import { DragColumns } from "@/components/Board";
 import { DeliveriesPopover } from "@/components/DeliveriesPopover";
 import { escalateSlaAlerts } from "@/lib/slaAlerts";
@@ -221,30 +222,34 @@ export default async function MiEspacioPage({
                         key={t.id}
                         className="border-b border-[#f1f3f4] align-top last:border-0"
                       >
-                        <td className="px-4 py-3">
-                          <Link href={`/solicitudes/${t.key}`}>
-                            <div className="flex items-center gap-1.5 text-xs text-[#7f7f7f]">
-                              {t.key} · {t.type}
-                              {unreadIds.has(t.id) && (
-                                <span
-                                  title="El cliente respondió y nadie lo ha visto"
-                                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d21f3c]"
-                                />
-                              )}
-                            </div>
-                            <div className="font-semibold">{t.title}</div>
-                            <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-[#5d6b77]">
-                              {t.description}
-                            </div>
-                            <div className="mt-1 flex items-center gap-3 text-[11px] text-[#7f7f7f]">
-                              <span>📎 {t.attachments.length}</span>
-                              <span>💬 {t.comments.length}</span>
-                              {hrs > 0 && <span>◷ {hoursLabel(hrs)}</span>}
-                              {t.clientPriority && (
-                                <span>★ {t.clientPriority}/5 cliente</span>
-                              )}
-                            </div>
-                          </Link>
+                        <td className="relative px-4 py-3">
+                          <div className="flex items-center gap-1.5 text-xs text-[#7f7f7f]">
+                            {t.key} · {t.type}
+                            {unreadIds.has(t.id) && (
+                              <span
+                                title="El cliente respondió y nadie lo ha visto"
+                                className="relative z-10 h-1.5 w-1.5 shrink-0 rounded-full bg-[#d21f3c]"
+                              />
+                            )}
+                          </div>
+                          <EditableTitle
+                            requestId={t.id}
+                            href={`/solicitudes/${t.key}`}
+                            title={t.title}
+                            canEdit={!t.archivedAt}
+                            className="font-semibold"
+                          />
+                          <div className="mt-0.5 line-clamp-1 max-w-md text-xs text-[#5d6b77]">
+                            {t.description}
+                          </div>
+                          <div className="mt-1 flex items-center gap-3 text-[11px] text-[#7f7f7f]">
+                            <span>📎 {t.attachments.length}</span>
+                            <span>💬 {t.comments.length}</span>
+                            {hrs > 0 && <span>◷ {hoursLabel(hrs)}</span>}
+                            {t.clientPriority && (
+                              <span>★ {t.clientPriority}/5 cliente</span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-medium">{t.client.name}</div>
@@ -347,17 +352,13 @@ export default async function MiEspacioPage({
                       </span>
                     )}
                   </div>
-                  {/* El ::after estira el enlace a toda la tarjeta; draggable=false
-                      para que se arrastre la tarjeta y no el enlace. */}
-                  <Link
+                  <EditableTitle
+                    requestId={t.id}
                     href={`/solicitudes/${t.key}`}
-                    draggable={false}
-                    className="block after:absolute after:inset-0 hover:underline"
-                  >
-                    <div className="text-sm font-semibold leading-snug">
-                      {t.title}
-                    </div>
-                  </Link>
+                    title={t.title}
+                    canEdit={!t.archivedAt}
+                    className="text-sm font-semibold leading-snug"
+                  />
                   <div className="mt-1 line-clamp-2 text-xs text-[#5d6b77]">
                     {t.description}
                   </div>

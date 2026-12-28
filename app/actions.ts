@@ -636,6 +636,32 @@ export async function updateRequestDetails(requestId: string, formData: FormData
   refreshLists(req.key);
 }
 
+// Solo el título, desde el lápiz de los listados (el resto se edita en la ficha).
+export async function renameRequest(requestId: string, rawTitle: string): Promise<{ ok: boolean }> {
+  const user = await getSessionUser();
+  if (!user || (await requestLocked(requestId))) return { ok: false };
+  const existing = await prisma.request.findUnique({
+    where: { id: requestId },
+    include: { client: true, collaborators: true },
+  });
+  const title = String(rawTitle ?? "").trim();
+  if (!title || !existing || !canActOnRequest(user, existing)) return { ok: false };
+  if (title === existing.title) return { ok: true };
+  await prisma.$transaction([
+    prisma.request.update({ where: { id: requestId }, data: { title } }),
+    prisma.activity.create({
+      data: {
+        requestId,
+        type: "edited",
+        message: `Cambió el título: «${existing.title}» → «${title}»`,
+        actorName: user.name,
+      },
+    }),
+  ]);
+  refreshLists(existing.key);
+  return { ok: true };
+}
+
 export async function archiveRequest(requestId: string) {
   const user = await getSessionUser();
   if (!user) return;
